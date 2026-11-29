@@ -7,6 +7,8 @@ namespace Lenga\Engine\UI;
 use Lenga\Engine\Core\Color;
 use Lenga\Engine\Core\NativeEngine;
 use Lenga\Engine\Core\Vector2;
+use Lenga\Engine\Enumerations\TextAlignment;
+use Lenga\Engine\Enumerations\TextLetterCase;
 use Lenga\Engine\Enumerations\TextOverflow;
 use Lenga\Engine\Internal\ColorBridge;
 
@@ -52,6 +54,82 @@ final class Text extends UIElement
 
         set(string $value) {
             NativeEngine::call('ui_text_set_text', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * Where each line is placed across the rect.
+     *
+     * Defaults to `TextAlignment::Left`.
+     */
+    public TextAlignment $alignment {
+        get {
+            return TextAlignment::tryFrom((string) ($this->getState()['alignment'] ?? '')) ?? TextAlignment::Left;
+        }
+
+        set(TextAlignment $value) {
+            NativeEngine::call('ui_text_set_alignment', $this->getId(), $value->value);
+        }
+    }
+
+    /**
+     * Whether the text is drawn bold.
+     *
+     * Defaults to `false`.
+     */
+    public bool $bold {
+        get {
+            return (bool) ($this->getState()['bold'] ?? false);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_text_set_bold', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * Whether the text is drawn slanted.
+     *
+     * Defaults to `false`.
+     */
+    public bool $italic {
+        get {
+            return (bool) ($this->getState()['italic'] ?? false);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_text_set_italic', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * Whether each line is underlined.
+     *
+     * Defaults to `false`.
+     */
+    public bool $underline {
+        get {
+            return (bool) ($this->getState()['underline'] ?? false);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_text_set_underline', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * How the case of the letters is shown. {@see Text::$text} keeps the text
+     * as written.
+     *
+     * Defaults to `TextLetterCase::AsWritten`.
+     */
+    public TextLetterCase $letterCase {
+        get {
+            return TextLetterCase::tryFrom((string) ($this->getState()['letterCase'] ?? '')) ?? TextLetterCase::AsWritten;
+        }
+
+        set(TextLetterCase $value) {
+            NativeEngine::call('ui_text_set_letter_case', $this->getId(), $value->value);
         }
     }
 

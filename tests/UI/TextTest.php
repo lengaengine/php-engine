@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace {
     require_once __DIR__ . '/NativeUiTestDoubles.php';
 
-    lenga_ui_test_declare_setters('text', ['overflow']);
+    lenga_ui_test_declare_setters('text', ['overflow', 'alignment', 'bold', 'italic', 'underline', 'letter_case']);
 
     /**
      * @return array{x: float, y: float}|false
@@ -23,6 +23,8 @@ namespace {
 }
 
 namespace Lenga\Engine\Tests\UI {
+    use Lenga\Engine\Enumerations\TextAlignment;
+    use Lenga\Engine\Enumerations\TextLetterCase;
     use Lenga\Engine\Enumerations\TextOverflow;
     use Lenga\Engine\UI\Text;
     use Lenga\Engine\UI\UIElement;
@@ -111,6 +113,64 @@ namespace Lenga\Engine\Tests\UI {
             self::assertSame(22.0, $size->y);
             self::assertSame([['measure', 12, '[GOLD]']], $GLOBALS['lenga_ui_test_state']['calls']);
             self::assertSame('Ada', $text->text);
+        }
+
+        public function testStyleDefaultsAreWhatASavedTextWithoutThemReadsAs(): void
+        {
+            $text = $this->makeText();
+
+            self::assertSame(TextAlignment::Left, $text->alignment);
+            self::assertFalse($text->bold);
+            self::assertFalse($text->italic);
+            self::assertFalse($text->underline);
+            self::assertSame(TextLetterCase::AsWritten, $text->letterCase);
+        }
+
+        public function testStyleReadsTheEngineState(): void
+        {
+            $text = $this->makeText([
+                'alignment' => 'justify',
+                'bold' => true,
+                'italic' => true,
+                'underline' => true,
+                'letterCase' => 'Uppercase',
+            ]);
+
+            self::assertSame(TextAlignment::Justify, $text->alignment);
+            self::assertTrue($text->bold);
+            self::assertTrue($text->italic);
+            self::assertTrue($text->underline);
+            self::assertSame(TextLetterCase::Uppercase, $text->letterCase);
+        }
+
+        public function testUnknownStyleNamesReadAsTheDefaults(): void
+        {
+            $text = $this->makeText(['alignment' => 'middle', 'letterCase' => 'Title']);
+
+            self::assertSame(TextAlignment::Left, $text->alignment);
+            self::assertSame(TextLetterCase::AsWritten, $text->letterCase);
+        }
+
+        public function testAssigningStyleSendsItToTheEngine(): void
+        {
+            $text = $this->makeText();
+
+            $text->alignment = TextAlignment::Right;
+            $text->bold = true;
+            $text->italic = true;
+            $text->underline = false;
+            $text->letterCase = TextLetterCase::Lowercase;
+
+            self::assertSame(
+                [
+                    ['alignment', 12, 'right'],
+                    ['bold', 12, true],
+                    ['italic', 12, true],
+                    ['underline', 12, false],
+                    ['letter_case', 12, 'Lowercase'],
+                ],
+                $GLOBALS['lenga_ui_test_state']['calls'],
+            );
         }
 
         public function testMeasureOfAnElementTheEngineDoesNotKnowIsZero(): void
