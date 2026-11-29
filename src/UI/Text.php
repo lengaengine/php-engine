@@ -6,6 +6,8 @@ namespace Lenga\Engine\UI;
 
 use Lenga\Engine\Core\Color;
 use Lenga\Engine\Core\NativeEngine;
+use Lenga\Engine\Core\Vector2;
+use Lenga\Engine\Enumerations\TextOverflow;
 use Lenga\Engine\Internal\ColorBridge;
 
 /**
@@ -24,6 +26,16 @@ use Lenga\Engine\Internal\ColorBridge;
  * For crisp scalable text and outlines, use an SDF font: generate a
  * `.sdf-font.json` asset from a `.ttf` or `.otf` font in the editor, assign it
  * to {@see Text::$fontPath} and set {@see Text::$useSdf}.
+ *
+ * To fit text of unknown length, such as a player's name, set
+ * {@see Text::$overflow} to end a long line with "…", and read
+ * {@see Text::$renderedWidth} to place something right after it:
+ *
+ * ```php
+ * $this->nameLabel->overflow = TextOverflow::Ellipsis;
+ * $this->nameLabel->text = $playerName;
+ * $tagX = $this->nameLabel->renderedWidth + 8.0;
+ * ```
  */
 final class Text extends UIElement
 {
@@ -41,6 +53,57 @@ final class Text extends UIElement
         set(string $value) {
             NativeEngine::call('ui_text_set_text', $this->getId(), $value);
         }
+    }
+
+    /**
+     * What the text does with a line wider than its rect.
+     *
+     * {@see TextOverflow::Overflow} draws the line in full, past the rect's
+     * right edge. {@see TextOverflow::Ellipsis} cuts it at the last whole
+     * character that fits and draws "…" after it, or "..." when the font has
+     * no "…" character. {@see TextOverflow::Truncate} cuts it with no mark.
+     * Each line is cut on its own. A cut line set to justify is drawn
+     * left-aligned.
+     *
+     * Defaults to `TextOverflow::Overflow`.
+     */
+    public TextOverflow $overflow {
+        get {
+            return TextOverflow::tryFrom((string) ($this->getState()['overflow'] ?? '')) ?? TextOverflow::Overflow;
+        }
+
+        set(TextOverflow $value) {
+            NativeEngine::call('ui_text_set_overflow', $this->getId(), $value->value);
+        }
+    }
+
+    /**
+     * The width of the widest line of the text in full, in canvas pixels,
+     * ignoring the rect and {@see Text::$overflow}.
+     *
+     * Measured with the element's font, size and style as it is drawn on the
+     * current screen. Glyphs are drawn at whole-pixel sizes, so the width can
+     * differ by about a pixel between screen sizes. Read-only.
+     */
+    public float $preferredWidth {
+        get => (float) ($this->getState()['preferredWidth'] ?? 0.0);
+    }
+
+    /**
+     * The height of all the lines of the text, in canvas pixels. Read-only.
+     */
+    public float $preferredHeight {
+        get => (float) ($this->getState()['preferredHeight'] ?? 0.0);
+    }
+
+    /**
+     * The width of the widest line as it is drawn, in canvas pixels: after an
+     * Ellipsis or Truncate cut, at most the rect's width.
+     *
+     * Use it to place something right after the text. Read-only.
+     */
+    public float $renderedWidth {
+        get => (float) ($this->getState()['renderedWidth'] ?? 0.0);
     }
 
     /**
@@ -157,6 +220,26 @@ final class Text extends UIElement
     {
         $color = ColorBridge::toNative($red, $green, $blue, $alpha);
         NativeEngine::call('ui_text_set_color', $this->getId(), $color['r'], $color['g'], $color['b'], $color['a']);
+    }
+
+    /**
+     * Measures `$text` with this element's font, size and style, without
+     * changing the element.
+     *
+     * Use it to size a rect before setting its text, such as the space a tag
+     * needs after a name.
+     *
+     * @param string $text The text to measure. Each line break starts a new line.
+     * @return Vector2 The width of its widest line and the height of all its lines, in canvas pixels.
+     */
+    public function measure(string $text): Vector2
+    {
+        $size = NativeEngine::call('ui_text_measure', $this->getId(), $text);
+        if (!is_array($size)) {
+            return new Vector2();
+        }
+
+        return new Vector2((float) ($size['x'] ?? 0.0), (float) ($size['y'] ?? 0.0));
     }
 
     /**
