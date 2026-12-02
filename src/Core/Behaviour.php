@@ -625,7 +625,17 @@ abstract class Behaviour implements ComponentInterface
                 return null;
             }
 
-            return is_array($value) ? Color::fromRGBAArray($value) : new Color();
+            if (!is_array($value)) {
+                $className = $property->getDeclaringClass()->getName();
+                self::reportSavedValueProblem(
+                    'error',
+                    "{$className}: the scene's value for \"{$property->getName()}\" isn't a colour, so the "
+                    . 'property is black. Set it again in the Inspector.',
+                );
+                return new Color();
+            }
+
+            return Color::fromRGBAArray($value);
         }
 
         if (!is_array($value)) {
@@ -749,14 +759,30 @@ abstract class Behaviour implements ComponentInterface
     private function applySerializedPropertiesToObject(object $target, array $properties): void
     {
         $reflection = new ReflectionObject($target);
+        $className = $reflection->getName();
 
         foreach ($properties as $name => $value) {
-            if (!is_string($name) || $name === '' || $name[0] === '_' || !$reflection->hasProperty($name)) {
+            // Keys starting with "_" are the engine's own markers, not values.
+            if (!is_string($name) || $name === '' || $name[0] === '_') {
+                continue;
+            }
+
+            if (!$reflection->hasProperty($name)) {
+                self::reportSavedValueProblem(
+                    'warn',
+                    "{$className}: the scene saves a value for \"{$name}\", which the script doesn't declare. "
+                    . 'The value is not used. Remove the component\'s saved value, or declare the property again.',
+                );
                 continue;
             }
 
             $property = $reflection->getProperty($name);
             if ($property->isStatic()) {
+                self::reportSavedValueProblem(
+                    'warn',
+                    "{$className}: the scene saves a value for the static property \"{$name}\", which a scene "
+                    . "doesn't hold. The value is not used.",
+                );
                 continue;
             }
 
@@ -764,8 +790,12 @@ abstract class Behaviour implements ComponentInterface
 
             try {
                 $property->setValue($target, $resolvedValue);
-            } catch (Throwable) {
-                // Ignore incompatible assignments for MVP; script authors can fix the scene value.
+            } catch (Throwable $exception) {
+                self::reportSavedValueProblem(
+                    'error',
+                    "{$className}: the scene's value for \"{$name}\" doesn't fit the property's type, so the "
+                    . 'property keeps its own value. Set it again in the Inspector. (' . $exception->getMessage() . ')',
+                );
             }
         }
 
@@ -804,6 +834,27 @@ abstract class Behaviour implements ComponentInterface
                 // Leave the property untouched if the reference cannot be initialized.
             }
         }
+    }
+
+    /**
+     * Reports a saved value the script can't use, once per message for the
+     * run, to the developer's log. Scenes are checked before they load, so a
+     * checked scene never reaches this.
+     */
+    private static function reportSavedValueProblem(string $level, string $message): void
+    {
+        static $reported = [];
+        if (isset($reported[$message])) {
+            return;
+        }
+
+        $reported[$message] = true;
+        if ($level === 'error') {
+            Debug::error($message);
+            return;
+        }
+
+        Debug::warn($message);
     }
 
     private function propertyHasAttribute(ReflectionProperty $property, string $attributeClassName): bool
