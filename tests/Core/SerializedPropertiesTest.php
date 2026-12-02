@@ -1,0 +1,124 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Lenga\Engine\Tests\Core;
+
+use Lenga\Engine\Attributes\HideInInspector;
+use Lenga\Engine\Attributes\NonSerialized;
+use Lenga\Engine\Attributes\Range;
+use Lenga\Engine\Attributes\SerializeField;
+use Lenga\Engine\Core\Behaviour;
+use Lenga\Engine\Internal\SerializedProperties;
+use PHPUnit\Framework\TestCase;
+
+abstract class SavedRuleBase extends Behaviour
+{
+    public float $baseSpeed = 1.5;
+
+    #[SerializeField]
+    protected int $baseLives = 3;
+
+    #[SerializeField]
+    private int $hiddenInBase = 0;
+}
+
+final class SavedRuleBehaviour extends SavedRuleBase
+{
+    #[Range(0, 10)]
+    public float $speed = 2.0;
+
+    #[SerializeField]
+    private string $tag = 'enemy';
+
+    #[HideInInspector]
+    public string $lockId = 'gate-a';
+
+    #[NonSerialized]
+    public int $currentHealth = 0;
+
+    public readonly int $seed;
+
+    public static int $count = 0;
+
+    private int $unmarked = 0;
+
+    /** Worked out from other values: stores nothing. */
+    public float $pace {
+        get => $this->speed * 2.0;
+    }
+
+    /** A hook over a stored value: saved. */
+    public int $score = 0 {
+        set => max(0, $value);
+    }
+
+    public function __construct()
+    {
+        $this->seed = 7;
+    }
+}
+
+/**
+ * The one rule for which script properties a scene saves, and the
+ * description the editor reads.
+ */
+final class SerializedPropertiesTest extends TestCase
+{
+    public function testTheRuleSavesStoredPublicAndSerializeFieldPropertiesOnly(): void
+    {
+        $described = SerializedProperties::describe(SavedRuleBehaviour::class);
+        $names = array_column($described, 'name');
+
+        self::assertSame(['baseSpeed', 'baseLives', 'speed', 'tag', 'lockId', 'score'], $names);
+    }
+
+    public function testHideInInspectorKeepsAPropertySaved(): void
+    {
+        $lockId = $this->property('lockId');
+
+        self::assertSame('gate-a', $lockId['default']);
+        self::assertContains(HideInInspector::class, array_column($lockId['attributes'], 'name'));
+    }
+
+    public function testADescribedPropertyCarriesItsTypeDefaultAndAttributeArguments(): void
+    {
+        $speed = $this->property('speed');
+
+        self::assertSame('float', $speed['type']);
+        self::assertSame(['float'], $speed['typeNames']);
+        self::assertFalse($speed['nullable']);
+        self::assertSame(2.0, $speed['default']);
+        self::assertSame([['name' => Range::class, 'arguments' => [0, 10]]], $speed['attributes']);
+        self::assertSame(SavedRuleBehaviour::class, $speed['declaringClass']);
+        self::assertSame(SavedRuleBase::class, $this->property('baseLives')['declaringClass']);
+    }
+
+    public function testEachUnsavedPropertySaysWhy(): void
+    {
+        $reflection = new \ReflectionClass(SavedRuleBehaviour::class);
+
+        self::assertSame('it is worked out by its hooks and stores nothing',
+            SerializedProperties::whyNotSaved($reflection->getProperty('pace')));
+        self::assertSame('it is readonly', SerializedProperties::whyNotSaved($reflection->getProperty('seed')));
+        self::assertSame('it is static', SerializedProperties::whyNotSaved($reflection->getProperty('count')));
+        self::assertSame('it has #[NonSerialized]',
+            SerializedProperties::whyNotSaved($reflection->getProperty('currentHealth')));
+        self::assertSame('it is not public and has no #[SerializeField]',
+            SerializedProperties::whyNotSaved($reflection->getProperty('unmarked')));
+        self::assertNull(SerializedProperties::whyNotSaved($reflection->getProperty('score')));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function property(string $name): array
+    {
+        foreach (SerializedProperties::describe(SavedRuleBehaviour::class) as $entry) {
+            if ($entry['name'] === $name) {
+                return $entry;
+            }
+        }
+        self::fail("{$name} is not described");
+    }
+}

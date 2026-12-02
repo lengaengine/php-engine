@@ -89,7 +89,7 @@ final class BehaviourSavedValueReportTest extends TestCase
         BehaviourBridge::applyProperties($behaviour, ['sharedCount' => 9]);
 
         self::assertSame(0, SavedValueReportBehaviour::$sharedCount);
-        self::assertStringContainsString('static property "sharedCount"', $this->logged());
+        self::assertStringContainsString('"sharedCount", which a scene doesn\'t hold because it is static', $this->logged());
     }
 
     public function testAColourValueThatIsNotAColourIsAnError(): void

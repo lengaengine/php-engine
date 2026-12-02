@@ -15,6 +15,7 @@ use Lenga\Engine\Audio\AudioMixer;
 use Lenga\Engine\Interfaces\ComponentInterface;
 use Lenga\Engine\Interfaces\RendererInterface;
 use Lenga\Engine\Internal\ScriptExceptions;
+use Lenga\Engine\Internal\SerializedProperties;
 use Lenga\Engine\UI\Canvas;
 use Lenga\Engine\UI\UIElement;
 use ReflectionClass;
@@ -777,11 +778,12 @@ abstract class Behaviour implements ComponentInterface
             }
 
             $property = $reflection->getProperty($name);
-            if ($property->isStatic()) {
+            $notSaved = SerializedProperties::whyNotSaved($property);
+            if ($notSaved !== null) {
                 self::reportSavedValueProblem(
                     'warn',
-                    "{$className}: the scene saves a value for the static property \"{$name}\", which a scene "
-                    . "doesn't hold. The value is not used.",
+                    "{$className}: the scene saves a value for \"{$name}\", which a scene doesn't hold because "
+                    . "{$notSaved}. The value is not used. Remove the component's saved value.",
                 );
                 continue;
             }
