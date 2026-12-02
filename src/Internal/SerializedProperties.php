@@ -26,6 +26,7 @@ use function usort;
 use function is_array;
 use function is_scalar;
 use function json_encode;
+use function str_starts_with;
 
 /**
  * The one rule for which script properties a scene saves, and the
@@ -33,6 +34,7 @@ use function json_encode;
  * read. The game player applies saved values by the same rule.
  *
  * A property is saved when it:
+ * - has a name that does not start with the underscore reserved for scene data;
  * - belongs to an instance, not the class (not static);
  * - is public, or has #[SerializeField] or #[SerializeReference];
  * - stores a value: a property with only hooks stores nothing;
@@ -56,12 +58,21 @@ final class SerializedProperties
         return self::whyNotSaved($property) === null;
     }
 
+    /** Whether a key is reserved for scene metadata rather than script state. */
+    public static function isReservedName(string $name): bool
+    {
+        return str_starts_with($name, '_');
+    }
+
     /**
      * Why a property isn't saved, in a few words for a message; null when it
      * is.
      */
     public static function whyNotSaved(ReflectionProperty $property): ?string
     {
+        if (self::isReservedName($property->getName())) {
+            return 'its name starts with an underscore reserved for scene data';
+        }
         if ($property->isStatic()) {
             return 'it is static';
         }
@@ -220,7 +231,7 @@ final class SerializedProperties
     }
 
     /**
-     * An enum's cases as a scene saves them: a backed case by its value, any
+     * An enum's JSON-representable cases: a backed case by its value, any
      * other case by its name.
      *
      * @param class-string<UnitEnum> $enumName
@@ -230,7 +241,10 @@ final class SerializedProperties
     {
         $cases = [];
         foreach ($enumName::cases() as $case) {
-            $cases[] = ['name' => $case->name, 'value' => self::fileValue($case)];
+            $value = self::fileValue($case);
+            if (self::isFileValue($value)) {
+                $cases[] = ['name' => $case->name, 'value' => $value];
+            }
         }
 
         return ['backed' => is_subclass_of($enumName, BackedEnum::class), 'cases' => $cases];
@@ -254,6 +268,6 @@ final class SerializedProperties
 
     private static function isFileValue(mixed $value): bool
     {
-        return $value === null || is_scalar($value) || (is_array($value) && json_encode($value) !== false);
+        return $value === null || ((is_scalar($value) || is_array($value)) && json_encode($value) !== false);
     }
 }

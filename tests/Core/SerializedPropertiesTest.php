@@ -12,6 +12,7 @@ use Lenga\Engine\Core\Behaviour;
 use Lenga\Engine\Internal\ScriptDescriptions;
 use Lenga\Engine\Internal\SerializedProperties;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 
 enum SavedRuleMood: string
 {
@@ -38,6 +39,8 @@ abstract class SavedRuleBase extends Behaviour
 
 final class SavedRuleBehaviour extends SavedRuleBase
 {
+    public int $_speed = 1;
+
     #[Range(0, 10)]
     public float $speed = 2.0;
 
@@ -76,6 +79,26 @@ final class SavedRuleBehaviour extends SavedRuleBase
     }
 }
 
+enum SavedRuleText: string
+{
+    case Valid = 'valid';
+    case Binary = "\xff";
+}
+
+final class UnsupportedSceneDefaults
+{
+    #[Range(-INF, 10)]
+    public float $nonFinite = INF;
+
+    public string $binary = "\xff";
+
+    public array $invalidArray = [NAN];
+
+    public SavedRuleText $text = SavedRuleText::Binary;
+
+    public ?string $validNull = null;
+}
+
 /**
  * The one rule for which script properties a scene saves, and the
  * description the editor reads.
@@ -102,6 +125,24 @@ final class SerializedPropertiesTest extends TestCase
         self::assertArrayNotHasKey('speed', $unsaved);
         // A base class's private property isn't the subclass's, saved or not.
         self::assertArrayNotHasKey('hiddenInBase', $unsaved);
+    }
+
+    public function testReservedPropertyNamesAreNeitherDescribedAsSavedNorApplied(): void
+    {
+        $description = SerializedProperties::describe(SavedRuleBehaviour::class);
+        self::assertNotContains('_speed', array_column($description['properties'], 'name'));
+        self::assertSame(
+            'its name starts with an underscore reserved for scene data',
+            array_column($description['unsaved'], 'reason', 'name')['_speed'],
+        );
+
+        $script = new SavedRuleBehaviour();
+        new ReflectionMethod(Behaviour::class, 'internalApplyProperties')->invoke($script, [
+            '_speed' => 9,
+            'speed' => 4.5,
+        ]);
+        self::assertSame(1, $script->_speed);
+        self::assertSame(4.5, $script->speed);
     }
 
     public function testAnEnumPropertyCarriesItsCasesAndDefaultAsASceneSavesThem(): void
@@ -163,6 +204,25 @@ final class SerializedPropertiesTest extends TestCase
 
         self::assertSame(['DescribeFixture\\Autoloaded'], $asked);
         self::assertSame(3, $descriptions['DescribeFixture\\Autoloaded']['properties'][0]['default']);
+    }
+
+    public function testUnrepresentableValuesAreOmittedWithoutBreakingTheClassBatch(): void
+    {
+        $descriptions = json_decode(
+            ScriptDescriptions::describeJson([UnsupportedSceneDefaults::class, SavedRuleBehaviour::class]),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $properties = array_column($descriptions[UnsupportedSceneDefaults::class]['properties'], null, 'name');
+
+        foreach (['nonFinite', 'binary', 'invalidArray', 'text'] as $name) {
+            self::assertArrayNotHasKey('default', $properties[$name]);
+        }
+        self::assertSame([['name' => Range::class, 'arguments' => [1 => 10]]], $properties['nonFinite']['attributes']);
+        self::assertSame([['name' => 'Valid', 'value' => 'valid']], $properties['text']['enum']['cases']);
+        self::assertArrayHasKey('default', $properties['validNull']);
+        self::assertNull($properties['validNull']['default']);
+        self::assertArrayHasKey('properties', $descriptions[SavedRuleBehaviour::class]);
     }
 
     public function testAClassThatFailsToLoadIsReportedWithTheReason(): void

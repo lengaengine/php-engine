@@ -763,8 +763,7 @@ abstract class Behaviour implements ComponentInterface
         $className = $reflection->getName();
 
         foreach ($properties as $name => $value) {
-            // Keys starting with "_" are the engine's own markers, not values.
-            if (!is_string($name) || $name === '' || $name[0] === '_') {
+            if (!is_string($name) || $name === '' || SerializedProperties::isReservedName($name)) {
                 continue;
             }
 
