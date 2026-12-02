@@ -6,10 +6,47 @@ namespace Lenga\Engine\UI;
 
 use Lenga\Engine\Core\Color;
 use Lenga\Engine\Core\NativeEngine;
+use Lenga\Engine\Core\Vector2;
+use Lenga\Engine\Enumerations\TextAlignment;
+use Lenga\Engine\Enumerations\TextLetterCase;
+use Lenga\Engine\Enumerations\TextOverflow;
 use Lenga\Engine\Internal\ColorBridge;
 
+/**
+ * A UI element that shows a line or block of text, such as a label, score counter, instruction or menu title.
+ *
+ * It inherits layout, visibility and hierarchy from {@see UIElement}. Update it
+ * from a Behaviour that holds a reference to it:
+ *
+ * ```php
+ * $this->scoreLabel = Scene::getActive()?->findCanvas('HUD')?->findTextByName('Score Label');
+ * if ($this->scoreLabel !== null) {
+ *     $this->scoreLabel->text = 'Score: ' . $this->score;
+ * }
+ * ```
+ *
+ * For crisp scalable text and outlines, use an SDF font: generate a
+ * `.sdf-font.json` asset from a `.ttf` or `.otf` font in the editor, assign it
+ * to {@see Text::$fontPath} and set {@see Text::$useSdf}.
+ *
+ * To fit text of unknown length, such as a player's name, set
+ * {@see Text::$overflow} to end a long line with "…", and read
+ * {@see Text::$renderedWidth} to place something right after it:
+ *
+ * ```php
+ * $this->nameLabel->overflow = TextOverflow::Ellipsis;
+ * $this->nameLabel->text = $playerName;
+ * $tagX = $this->nameLabel->renderedWidth + 8.0;
+ * ```
+ */
 final class Text extends UIElement
 {
+    /**
+     * The element type's name, as the engine reports it.
+     */
+    protected const string NATIVE_TYPE = 'Text';
+
+    /** The string the element displays. Defaults to an empty string. */
     public string $text {
         get {
             return (string) ($this->getState()['text'] ?? '');
@@ -20,6 +57,138 @@ final class Text extends UIElement
         }
     }
 
+    /**
+     * Where each line is placed across the rect.
+     *
+     * Defaults to `TextAlignment::Left`.
+     */
+    public TextAlignment $alignment {
+        get {
+            return TextAlignment::tryFrom((string) ($this->getState()['alignment'] ?? '')) ?? TextAlignment::Left;
+        }
+
+        set(TextAlignment $value) {
+            NativeEngine::call('ui_text_set_alignment', $this->getId(), $value->value);
+        }
+    }
+
+    /**
+     * Whether the text is drawn bold.
+     *
+     * Defaults to `false`.
+     */
+    public bool $bold {
+        get {
+            return (bool) ($this->getState()['bold'] ?? false);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_text_set_bold', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * Whether the text is drawn slanted.
+     *
+     * Defaults to `false`.
+     */
+    public bool $italic {
+        get {
+            return (bool) ($this->getState()['italic'] ?? false);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_text_set_italic', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * Whether each line is underlined.
+     *
+     * Defaults to `false`.
+     */
+    public bool $underline {
+        get {
+            return (bool) ($this->getState()['underline'] ?? false);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_text_set_underline', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * How the case of the letters is shown. {@see Text::$text} keeps the text
+     * as written.
+     *
+     * Defaults to `TextLetterCase::AsWritten`.
+     */
+    public TextLetterCase $letterCase {
+        get {
+            return TextLetterCase::tryFrom((string) ($this->getState()['letterCase'] ?? '')) ?? TextLetterCase::AsWritten;
+        }
+
+        set(TextLetterCase $value) {
+            NativeEngine::call('ui_text_set_letter_case', $this->getId(), $value->value);
+        }
+    }
+
+    /**
+     * What the text does with a line wider than its rect.
+     *
+     * {@see TextOverflow::Overflow} draws the line in full, past the rect's
+     * right edge. {@see TextOverflow::Ellipsis} cuts it at the last whole
+     * character that fits and draws "…" after it, or "..." when the font has
+     * no "…" character. {@see TextOverflow::Truncate} cuts it with no mark.
+     * Each line is cut on its own. A cut line set to justify is drawn
+     * left-aligned.
+     *
+     * Defaults to `TextOverflow::Overflow`.
+     */
+    public TextOverflow $overflow {
+        get {
+            return TextOverflow::tryFrom((string) ($this->getState()['overflow'] ?? '')) ?? TextOverflow::Overflow;
+        }
+
+        set(TextOverflow $value) {
+            NativeEngine::call('ui_text_set_overflow', $this->getId(), $value->value);
+        }
+    }
+
+    /**
+     * The width of the widest line of the text in full, in canvas pixels,
+     * ignoring the rect and {@see Text::$overflow}.
+     *
+     * Measured with the element's font, size and style as it is drawn on the
+     * current screen. Glyphs are drawn at whole-pixel sizes, so the width can
+     * differ by about a pixel between screen sizes. Read-only.
+     */
+    public float $preferredWidth {
+        get => (float) ($this->getState()['preferredWidth'] ?? 0.0);
+    }
+
+    /**
+     * The height of all the lines of the text, in canvas pixels. Read-only.
+     */
+    public float $preferredHeight {
+        get => (float) ($this->getState()['preferredHeight'] ?? 0.0);
+    }
+
+    /**
+     * The width of the widest line as it is drawn, in canvas pixels: after an
+     * Ellipsis or Truncate cut, at most the rect's width.
+     *
+     * Use it to place something right after the text. Read-only.
+     */
+    public float $renderedWidth {
+        get => (float) ($this->getState()['renderedWidth'] ?? 0.0);
+    }
+
+    /**
+     * Font size in canvas pixels. The canvas scales it with the screen.
+     *
+     * Defaults to `24.0`.
+     */
     public float $fontSize {
         get {
             return (float) ($this->getState()['fontSize'] ?? 24.0);
@@ -30,6 +199,11 @@ final class Text extends UIElement
         }
     }
 
+    /**
+     * Project-relative path to the font asset, such as `Assets/Fonts/HUD.ttf` or `Assets/Fonts/HUD.sdf-font.json`.
+     *
+     * An empty string uses Lenga's default UI font.
+     */
     public string $fontPath {
         get {
             return (string) ($this->getState()['fontPath'] ?? '');
@@ -40,6 +214,11 @@ final class Text extends UIElement
         }
     }
 
+    /**
+     * Whether the text renders with SDF, which stays crisp at any size.
+     *
+     * Use it with a `.sdf-font.json` font in {@see Text::$fontPath}. Defaults to `false`.
+     */
     public bool $useSdf {
         get {
             return (bool) ($this->getState()['useSdf'] ?? false);
@@ -50,6 +229,11 @@ final class Text extends UIElement
         }
     }
 
+    /**
+     * Width of the outline around SDF text, in pixels. 0 draws no outline.
+     *
+     * Applies when {@see Text::$useSdf} is true. Defaults to `0.0`.
+     */
     public float $sdfOutlineWidth {
         get {
             return (float) ($this->getState()['sdfOutlineWidth'] ?? 0.0);
@@ -60,6 +244,11 @@ final class Text extends UIElement
         }
     }
 
+    /**
+     * Edge softness of SDF text and its outline, in pixels. Higher values give softer edges.
+     *
+     * Applies when {@see Text::$useSdf} is true. Defaults to `0.5`.
+     */
     public float $sdfSoftness {
         get {
             return (float) ($this->getState()['sdfSoftness'] ?? 0.5);
@@ -72,6 +261,8 @@ final class Text extends UIElement
 
     /**
      * The text fill color.
+     *
+     * Defaults to white.
      */
     public Color $color {
         get => ColorBridge::fromState($this->getState()['color'] ?? null, Color::white());
@@ -95,7 +286,13 @@ final class Text extends UIElement
     /**
      * Sets the text fill color.
      *
-     * @param Color|array{r?: int|float, g?: int|float, b?: int|float, a?: int|float, 0?: int|float, 1?: int|float, 2?: int|float, 3?: int|float}|int $red
+     * Same as assigning {@see Text::$color}, with byte channels or an array also accepted.
+     *
+     * @param Color|array{r?: int|float, g?: int|float, b?: int|float, a?: int|float, 0?: int|float, 1?: int|float, 2?: int|float, 3?: int|float}|int $red A {@see Color}, an array of 0 to 255 channels, or the red channel from 0 to 255 when you pass the channels separately.
+     * @param int|null $green The green channel from 0 to 255. Required when `$red` is an int.
+     * @param int|null $blue The blue channel from 0 to 255. Required when `$red` is an int.
+     * @param int $alpha The alpha channel from 0 (transparent) to 255 (opaque). Used only when `$red` is an int.
+     * @throws \InvalidArgumentException When `$red` is an int and `$green` or `$blue` is missing.
      */
     public function setColor(Color|array|int $red, ?int $green = null, ?int $blue = null, int $alpha = 255): void
     {
@@ -104,7 +301,30 @@ final class Text extends UIElement
     }
 
     /**
+     * Measures `$text` with this element's font, size and style, without
+     * changing the element.
+     *
+     * Use it to size a rect before setting its text, such as the space a tag
+     * needs after a name.
+     *
+     * @param string $text The text to measure. Each line break starts a new line.
+     * @return Vector2 The width of its widest line and the height of all its lines, in canvas pixels.
+     */
+    public function measure(string $text): Vector2
+    {
+        $size = NativeEngine::call('ui_text_measure', $this->getId(), $text);
+        if (!is_array($size)) {
+            return new Vector2();
+        }
+
+        return new Vector2((float) ($size['x'] ?? 0.0), (float) ($size['y'] ?? 0.0));
+    }
+
+    /**
      * Gets the text outline color as a Color value.
+     *
+     * The outline applies to text drawn with a normal `.ttf` or `.otf` font.
+     * Returns black when no outline color is set.
      */
     public function getOutlineTint(): Color
     {
@@ -122,7 +342,11 @@ final class Text extends UIElement
     }
 
     /**
-     * @return array{x:float, y:float}
+     * Gets how far the outline of normal `.ttf` or `.otf` text is drawn from the text, in canvas pixels.
+     *
+     * For SDF text, use {@see Text::$sdfOutlineWidth}.
+     *
+     * @return array{x:float, y:float} The horizontal and vertical offsets. Each defaults to `1.0`.
      */
     public function getOutlineDistance(): array
     {
