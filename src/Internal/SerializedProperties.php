@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lenga\Engine\Internal;
 
+use BackedEnum;
 use Lenga\Engine\Attributes\NonSerialized;
 use Lenga\Engine\Attributes\SerializeField;
 use Lenga\Engine\Attributes\SerializeReference;
@@ -15,12 +16,13 @@ use ReflectionProperty;
 use ReflectionType;
 use ReflectionUnionType;
 use Throwable;
+use UnitEnum;
 
-use function array_filter;
 use function array_map;
-use function array_values;
-use function usort;
+use function enum_exists;
 use function in_array;
+use function is_subclass_of;
+use function usort;
 use function is_array;
 use function is_scalar;
 use function json_encode;
@@ -87,13 +89,18 @@ final class SerializedProperties
     }
 
     /**
-     * The saved properties of a class, base class first, each as the editor
-     * reads it: name, declaring class, visibility, type, whether it takes
-     * null, its default when it has one a scene file can hold, and its
-     * attributes with their arguments.
+     * A class's properties as a scene sees them, base class first and in
+     * declaration order within a class:
+     * - `properties`: the saved properties, each as the editor reads it:
+     *   name, declaring class, visibility, type, whether it takes null, its
+     *   default when it has one a scene file can hold, its attributes with
+     *   their arguments, and for an enum its cases as a scene saves them;
+     * - `unsaved`: every other property, with the reason it isn't saved
+     *   ({@see whyNotSaved()}), so a saved value for it can be told apart
+     *   from one for a property the class doesn't declare.
      *
      * @param class-string $className
-     * @return list<array<string, mixed>>
+     * @return array{properties: list<array<string, mixed>>, unsaved: list<array{name: string, reason: string}>}
      */
     public static function describe(string $className): array
     {
@@ -105,15 +112,23 @@ final class SerializedProperties
             $depth[$level->getName()] = $index;
         }
 
-        $properties = array_values(array_filter(
-            $class->getProperties(),
-            static fn (ReflectionProperty $property): bool => self::isSaved($property),
-        ));
+        $properties = $class->getProperties();
         // Base class first; within a class, in declaration order.
         usort($properties, static fn (ReflectionProperty $a, ReflectionProperty $b): int =>
             $depth[$b->getDeclaringClass()->getName()] <=> $depth[$a->getDeclaringClass()->getName()]);
 
-        return array_map(self::describeProperty(...), $properties);
+        $saved = [];
+        $unsaved = [];
+        foreach ($properties as $property) {
+            $reason = self::whyNotSaved($property);
+            if ($reason === null) {
+                $saved[] = self::describeProperty($property);
+            } else {
+                $unsaved[] = ['name' => $property->getName(), 'reason' => $reason];
+            }
+        }
+
+        return ['properties' => $saved, 'unsaved' => $unsaved];
     }
 
     /**
@@ -133,9 +148,24 @@ final class SerializedProperties
         ];
 
         if ($property->hasDefaultValue()) {
-            $default = $property->getDefaultValue();
-            if (self::isFileValue($default)) {
-                $entry['default'] = $default;
+            try {
+                $default = self::fileValue($property->getDefaultValue());
+                if (self::isFileValue($default)) {
+                    $entry['default'] = $default;
+                }
+            } catch (Throwable) {
+                // A default that can't be evaluated (an unknown constant)
+                // is left out, as for an attribute argument.
+            }
+        }
+
+        foreach (self::namedTypes($type) as $part) {
+            $typeName = $part->getName();
+            if (!$part->isBuiltin() && !in_array($typeName, ['self', 'static', 'parent'], true)
+                && enum_exists($typeName)
+            ) {
+                $entry['enum'] = self::describeEnum($typeName);
+                break;
             }
         }
 
@@ -143,6 +173,7 @@ final class SerializedProperties
             $arguments = [];
             try {
                 foreach ($attribute->getArguments() as $key => $argument) {
+                    $argument = self::fileValue($argument);
                     if (self::isFileValue($argument)) {
                         $arguments[$key] = $argument;
                     }
@@ -162,19 +193,63 @@ final class SerializedProperties
      */
     private static function typeNames(?ReflectionType $type): array
     {
+        return array_map(static fn (ReflectionNamedType $part): string => $part->getName(), self::namedTypes($type));
+    }
+
+    /**
+     * The named types of a property's type: the type itself, or each named
+     * member of a union. An intersection has none a scene value can be.
+     *
+     * @return list<ReflectionNamedType>
+     */
+    private static function namedTypes(?ReflectionType $type): array
+    {
         if ($type instanceof ReflectionNamedType) {
-            return [$type->getName()];
+            return [$type];
         }
         if ($type instanceof ReflectionUnionType) {
-            $names = [];
+            $parts = [];
             foreach ($type->getTypes() as $part) {
                 if ($part instanceof ReflectionNamedType) {
-                    $names[] = $part->getName();
+                    $parts[] = $part;
                 }
             }
-            return $names;
+            return $parts;
         }
         return [];
+    }
+
+    /**
+     * An enum's cases as a scene saves them: a backed case by its value, any
+     * other case by its name.
+     *
+     * @param class-string<UnitEnum> $enumName
+     * @return array{backed: bool, cases: list<array{name: string, value: int|string}>}
+     */
+    private static function describeEnum(string $enumName): array
+    {
+        $cases = [];
+        foreach ($enumName::cases() as $case) {
+            $cases[] = ['name' => $case->name, 'value' => self::fileValue($case)];
+        }
+
+        return ['backed' => is_subclass_of($enumName, BackedEnum::class), 'cases' => $cases];
+    }
+
+    /**
+     * A value as a scene file holds it: an enum case as its saved form, any
+     * other value as it is.
+     */
+    private static function fileValue(mixed $value): mixed
+    {
+        if ($value instanceof BackedEnum) {
+            return $value->value;
+        }
+        if ($value instanceof UnitEnum) {
+            return $value->name;
+        }
+
+        return $value;
     }
 
     private static function isFileValue(mixed $value): bool

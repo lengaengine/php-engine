@@ -9,8 +9,21 @@ use Lenga\Engine\Attributes\NonSerialized;
 use Lenga\Engine\Attributes\Range;
 use Lenga\Engine\Attributes\SerializeField;
 use Lenga\Engine\Core\Behaviour;
+use Lenga\Engine\Internal\ScriptDescriptions;
 use Lenga\Engine\Internal\SerializedProperties;
 use PHPUnit\Framework\TestCase;
+
+enum SavedRuleMood: string
+{
+    case Calm = 'calm';
+    case Angry = 'angry';
+}
+
+enum SavedRuleLane
+{
+    case Left;
+    case Right;
+}
 
 abstract class SavedRuleBase extends Behaviour
 {
@@ -53,6 +66,10 @@ final class SavedRuleBehaviour extends SavedRuleBase
         set => max(0, $value);
     }
 
+    public SavedRuleMood $mood = SavedRuleMood::Angry;
+
+    public ?SavedRuleLane $lane = SavedRuleLane::Right;
+
     public function __construct()
     {
         $this->seed = 7;
@@ -68,9 +85,108 @@ final class SerializedPropertiesTest extends TestCase
     public function testTheRuleSavesStoredPublicAndSerializeFieldPropertiesOnly(): void
     {
         $described = SerializedProperties::describe(SavedRuleBehaviour::class);
-        $names = array_column($described, 'name');
+        $names = array_column($described['properties'], 'name');
 
-        self::assertSame(['baseSpeed', 'baseLives', 'speed', 'tag', 'lockId', 'score'], $names);
+        self::assertSame(['baseSpeed', 'baseLives', 'speed', 'tag', 'lockId', 'score', 'mood', 'lane'], $names);
+    }
+
+    public function testTheDescriptionListsEachUnsavedPropertyWithItsReason(): void
+    {
+        $unsaved = array_column(SerializedProperties::describe(SavedRuleBehaviour::class)['unsaved'], 'reason', 'name');
+
+        self::assertSame('it has #[NonSerialized]', $unsaved['currentHealth']);
+        self::assertSame('it is readonly', $unsaved['seed']);
+        self::assertSame('it is static', $unsaved['count']);
+        self::assertSame('it is not public and has no #[SerializeField]', $unsaved['unmarked']);
+        self::assertSame('it is worked out by its hooks and stores nothing', $unsaved['pace']);
+        self::assertArrayNotHasKey('speed', $unsaved);
+        // A base class's private property isn't the subclass's, saved or not.
+        self::assertArrayNotHasKey('hiddenInBase', $unsaved);
+    }
+
+    public function testAnEnumPropertyCarriesItsCasesAndDefaultAsASceneSavesThem(): void
+    {
+        $mood = $this->property('mood');
+        self::assertSame('angry', $mood['default']);
+        self::assertSame([
+            'backed' => true,
+            'cases' => [['name' => 'Calm', 'value' => 'calm'], ['name' => 'Angry', 'value' => 'angry']],
+        ], $mood['enum']);
+
+        $lane = $this->property('lane');
+        self::assertSame('Right', $lane['default']);
+        self::assertTrue($lane['nullable']);
+        self::assertSame([
+            'backed' => false,
+            'cases' => [['name' => 'Left', 'value' => 'Left'], ['name' => 'Right', 'value' => 'Right']],
+        ], $lane['enum']);
+    }
+
+    public function testTheEntryPointDescribesEachClassAsJson(): void
+    {
+        $json = ScriptDescriptions::describeJson(['\\' . SavedRuleBehaviour::class, 'Game\\NoSuchScript']);
+        $descriptions = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+
+        $described = $descriptions['\\' . SavedRuleBehaviour::class];
+        self::assertSame(
+            ['baseSpeed', 'baseLives', 'speed', 'tag', 'lockId', 'score', 'mood', 'lane'],
+            array_column($described['properties'], 'name'),
+        );
+        self::assertContains('pace', array_column($described['unsaved'], 'name'));
+        self::assertSame(
+            ['error' => "No class Game\\NoSuchScript is declared, or the project's autoloader can't find it."],
+            $descriptions['Game\\NoSuchScript'],
+        );
+        // A float default stays a float, so a type check reads it as one.
+        self::assertStringContainsString('"default":2.0', $json);
+    }
+
+    public function testTheEntryPointLoadsAClassThroughTheAutoloader(): void
+    {
+        $asked = [];
+        $loader = static function (string $className) use (&$asked): void {
+            $asked[] = $className;
+            if ($className === 'DescribeFixture\\Autoloaded') {
+                eval('namespace DescribeFixture; final class Autoloaded { public int $lives = 3; }');
+            }
+        };
+        spl_autoload_register($loader);
+        try {
+            $descriptions = json_decode(
+                ScriptDescriptions::describeJson(['DescribeFixture\\Autoloaded']),
+                true,
+                flags: JSON_THROW_ON_ERROR,
+            );
+        } finally {
+            spl_autoload_unregister($loader);
+        }
+
+        self::assertSame(['DescribeFixture\\Autoloaded'], $asked);
+        self::assertSame(3, $descriptions['DescribeFixture\\Autoloaded']['properties'][0]['default']);
+    }
+
+    public function testAClassThatFailsToLoadIsReportedWithTheReason(): void
+    {
+        $loader = static function (string $className): void {
+            if ($className === 'DescribeFixture\\Broken') {
+                throw new \RuntimeException('the script has a syntax error');
+            }
+        };
+        spl_autoload_register($loader);
+        try {
+            $descriptions = json_decode(
+                ScriptDescriptions::describeJson(['DescribeFixture\\Broken']),
+                true,
+                flags: JSON_THROW_ON_ERROR,
+            );
+        } finally {
+            spl_autoload_unregister($loader);
+        }
+
+        self::assertSame(
+            ['error' => 'DescribeFixture\\Broken can\'t be loaded: the script has a syntax error'],
+            $descriptions['DescribeFixture\\Broken'],
+        );
     }
 
     public function testHideInInspectorKeepsAPropertySaved(): void
@@ -114,7 +230,7 @@ final class SerializedPropertiesTest extends TestCase
      */
     private function property(string $name): array
     {
-        foreach (SerializedProperties::describe(SavedRuleBehaviour::class) as $entry) {
+        foreach (SerializedProperties::describe(SavedRuleBehaviour::class)['properties'] as $entry) {
             if ($entry['name'] === $name) {
                 return $entry;
             }
