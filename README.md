@@ -165,9 +165,7 @@ declare(strict_types=1);
 namespace Sample\HelloWorld\Scripts;
 
 use Lenga\Engine\Core\Behaviour;
-use Lenga\Engine\Core\Color;
 use Lenga\Engine\Core\GameObject;
-use Lenga\Engine\Core\Material;
 use Lenga\Engine\Core\RectangleRenderer;
 use Lenga\Engine\Core\Vector3;
 
@@ -183,7 +181,7 @@ final class RuntimeSpawner extends Behaviour
         /** @var RectangleRenderer $renderer */
         $renderer = $enemy->addComponent(RectangleRenderer::class);
         $renderer->setSize(48, 48);
-        $renderer->material = Material::fromColor(Color::fromRGBA(255, 90, 90));
+        $renderer->setColor(255, 90, 90);
         $renderer->sortingLayer = 'Foreground';
     }
 }
