@@ -195,7 +195,7 @@ namespace Lenga\Engine\Tests\Core {
             $renderer = $this->cube();
             $renderer->material = Material::fromAssetPath('Assets/Brick.material.json');
             $renderer->material = null;
-            $renderer->setColor(Color::blue());
+            $renderer->material = Material::fromColor(Color::blue());
 
             self::assertSame([
                 ['set_material', self::COMPONENT_ID, 0, ['assetPath' => 'Assets/Brick.material.json', 'document' => null]],

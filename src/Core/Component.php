@@ -74,6 +74,18 @@ abstract class Component implements ComponentInterface
     }
 
     /**
+     * The Transform of this component's GameObject: its position, rotation and scale.
+     *
+     * Same as `$this->gameObject->transform`.
+     */
+    #[HideInInspector]
+    public Transform $transform {
+        get {
+            return $this->gameObjectValue->transform;
+        }
+    }
+
+    /**
      * The engine type name of this component, for example `Camera` or `Rigidbody2D`.
      */
     #[HideInInspector]
