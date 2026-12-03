@@ -8,8 +8,19 @@ use BackedEnum;
 use Lenga\Engine\Attributes\NonSerialized;
 use Lenga\Engine\Attributes\SerializeField;
 use Lenga\Engine\Attributes\SerializeReference;
+use Lenga\Engine\Audio\AudioClip;
+use Lenga\Engine\Audio\AudioMixer;
+use Lenga\Engine\Core\Color;
+use Lenga\Engine\Core\GameObject;
 use Lenga\Engine\Core\Signal;
 use Lenga\Engine\Core\SignalSubscription;
+use Lenga\Engine\Core\Transform;
+use Lenga\Engine\Core\Vector2;
+use Lenga\Engine\Core\Vector3;
+use Lenga\Engine\Core\Vector4;
+use Lenga\Engine\Interfaces\ComponentInterface;
+use Lenga\Engine\UI\Canvas;
+use Lenga\Engine\UI\UIElement;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionProperty;
@@ -19,8 +30,11 @@ use Throwable;
 use UnitEnum;
 
 use function array_map;
+use function class_exists;
 use function enum_exists;
 use function in_array;
+use function interface_exists;
+use function is_a;
 use function is_subclass_of;
 use function usort;
 use function is_array;
@@ -40,7 +54,8 @@ use function str_starts_with;
  * - stores a value: a property with only hooks stores nothing;
  * - is not readonly;
  * - has no #[NonSerialized];
- * - isn't a Signal or SignalSubscription, which connect code, not data.
+ * - isn't a Signal or SignalSubscription, which connect code, not data;
+ * - has a type a scene can hold ({@see whyTypeNotHeld()}).
  *
  * #[HideInInspector] hides a saved property from the Inspector and keeps it
  * saved.
@@ -48,6 +63,25 @@ use function str_starts_with;
 final class SerializedProperties
 {
     private const array UNSAVED_TYPES = [Signal::class, SignalSubscription::class];
+
+    /** The built-in types a value in a scene file can be. */
+    private const array HELD_BUILTIN_TYPES = ['int', 'float', 'bool', 'string', 'array', 'iterable', 'mixed', 'null', 'false', 'true'];
+
+    /**
+     * The engine's classes a scene holds: values saved field by field, and
+     * assets and scene objects saved as references.
+     */
+    private const array HELD_ENGINE_CLASSES = [
+        Vector2::class,
+        Vector3::class,
+        Vector4::class,
+        Color::class,
+        AudioClip::class,
+        AudioMixer::class,
+        GameObject::class,
+        Transform::class,
+        Canvas::class,
+    ];
 
     private function __construct()
     {
@@ -96,7 +130,51 @@ final class SerializedProperties
             return 'a ' . $type->getName() . ' connects code and holds no data';
         }
 
-        return null;
+        return self::whyTypeNotHeld($property);
+    }
+
+    /**
+     * Why a scene can't hold a value of a property's type, in a few words
+     * for a message; null when it can. A scene holds a value of:
+     * - no declared type, or a built-in type a file value can be: int,
+     *   float, bool, string, array, iterable, mixed, null, false, true;
+     * - an enum, saved as its case;
+     * - Vector2, Vector3, Vector4 or Color, saved field by field;
+     * - an AudioClip or AudioMixer asset, saved as a reference to it;
+     * - a GameObject, Transform, Canvas, UI element, or a component or
+     *   behaviour (any class or interface that is a ComponentInterface),
+     *   saved as a reference to it in the scene;
+     * - any class or interface, when the property has #[SerializeReference]:
+     *   the object is saved with its class and fields.
+     * A union is held when every type in it is. Any other object type (an
+     * interface or class without #[SerializeReference], `object`, an
+     * intersection) is set by code, not by a scene.
+     */
+    public static function whyTypeNotHeld(ReflectionProperty $property): ?string
+    {
+        $type = $property->getType();
+        if ($type === null) {
+            return null;
+        }
+
+        $serializeReference = $property->getAttributes(SerializeReference::class) !== [];
+        $parts = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
+        $held = true;
+        foreach ($parts as $part) {
+            // An intersection, alone or in a union, is no type a saved value
+            // is restored as.
+            if (!$part instanceof ReflectionNamedType
+                || !self::isHeldNamedType($part, $property, $serializeReference)
+            ) {
+                $held = false;
+                break;
+            }
+        }
+        if ($held) {
+            return null;
+        }
+
+        return "its type, {$type}, is not one a scene can hold (an object it saves needs #[SerializeReference])";
     }
 
     /**
@@ -228,6 +306,34 @@ final class SerializedProperties
             return $parts;
         }
         return [];
+    }
+
+    private static function isHeldNamedType(
+        ReflectionNamedType $type,
+        ReflectionProperty $property,
+        bool $serializeReference,
+    ): bool {
+        $typeName = $type->getName();
+        if ($type->isBuiltin()) {
+            return in_array($typeName, self::HELD_BUILTIN_TYPES, true);
+        }
+        if (in_array($typeName, ['self', 'static', 'parent'], true)) {
+            $class = $property->getDeclaringClass();
+            $resolved = $typeName === 'parent' ? $class->getParentClass() : $class;
+            if ($resolved === false) {
+                return false;
+            }
+            $typeName = $resolved->getName();
+        }
+        if (!class_exists($typeName) && !interface_exists($typeName) && !enum_exists($typeName)) {
+            return false;
+        }
+
+        return enum_exists($typeName)
+            || in_array($typeName, self::HELD_ENGINE_CLASSES, true)
+            || is_a($typeName, ComponentInterface::class, true)
+            || is_a($typeName, UIElement::class, true)
+            || $serializeReference;
     }
 
     /**

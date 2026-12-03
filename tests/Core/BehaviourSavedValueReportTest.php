@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lenga\Engine\Tests\Core;
 
+use Lenga\Engine\Attributes\HideInInspector;
 use Lenga\Engine\Core\Behaviour;
 use Lenga\Engine\Core\Color;
 use Lenga\Engine\Internal\BehaviourBridge;
@@ -16,6 +17,21 @@ final class SavedValueReportBehaviour extends Behaviour
     public Color $tint;
 
     public static int $sharedCount = 0;
+
+    /** Set by code: a scene can't hold an interface without #[SerializeReference]. */
+    #[HideInInspector]
+    public SavedValueReportStrategy $strategy {
+        get => $this->strategy;
+        set => $this->strategy = $value;
+    }
+}
+
+interface SavedValueReportStrategy
+{
+}
+
+final class SavedValueReportBurst implements SavedValueReportStrategy
+{
 }
 
 /**
@@ -90,6 +106,25 @@ final class BehaviourSavedValueReportTest extends TestCase
 
         self::assertSame(0, SavedValueReportBehaviour::$sharedCount);
         self::assertStringContainsString('"sharedCount", which a scene doesn\'t hold because it is static', $this->logged());
+    }
+
+    public function testAValueForAPropertyOfATypeASceneCannotHoldIsReportedAndNotUsed(): void
+    {
+        $behaviour = new SavedValueReportBehaviour();
+        $strategy = new SavedValueReportBurst();
+        $behaviour->strategy = $strategy;
+
+        BehaviourBridge::applyProperties($behaviour, ['strategy' => null, 'lives' => 4]);
+
+        self::assertSame($strategy, $behaviour->strategy);
+        self::assertSame(4, $behaviour->lives);
+        $log = $this->logged();
+        self::assertStringContainsString(
+            'Warning: ' . SavedValueReportBehaviour::class . ': the scene saves a value for "strategy", which a '
+            . "scene doesn't hold because its type, " . SavedValueReportStrategy::class . ', is not one a scene can hold',
+            $log,
+        );
+        self::assertStringNotContainsString('Error:', $log);
     }
 
     public function testAColourValueThatIsNotAColourIsAnError(): void
