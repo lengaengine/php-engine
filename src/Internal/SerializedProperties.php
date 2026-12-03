@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lenga\Engine\Internal;
 
 use BackedEnum;
+use Lenga\Engine\Attributes\FormerlySerializedAs;
 use Lenga\Engine\Attributes\NonSerialized;
 use Lenga\Engine\Attributes\SerializeField;
 use Lenga\Engine\Attributes\SerializeReference;
@@ -21,6 +22,7 @@ use Lenga\Engine\Core\Vector4;
 use Lenga\Engine\Interfaces\ComponentInterface;
 use Lenga\Engine\UI\Canvas;
 use Lenga\Engine\UI\UIElement;
+use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionProperty;
@@ -39,6 +41,7 @@ use function is_subclass_of;
 use function usort;
 use function is_array;
 use function is_scalar;
+use function is_string;
 use function json_encode;
 use function str_starts_with;
 
@@ -58,7 +61,8 @@ use function str_starts_with;
  * - has a type a scene can hold ({@see whyTypeNotHeld()}).
  *
  * #[HideInInspector] hides a saved property from the Inspector and keeps it
- * saved.
+ * saved. #[FormerlySerializedAs] gives a saved property the value a scene
+ * saved under an old name ({@see propertyForFormerName()}).
  */
 final class SerializedProperties
 {
@@ -134,6 +138,55 @@ final class SerializedProperties
     }
 
     /**
+     * The saved property that takes a value a scene saved under a name the
+     * class doesn't save: the first saved property, in the order describe()
+     * lists them, whose #[FormerlySerializedAs] names it. Null
+     * when the class saves a property with that name, or no saved property
+     * names it.
+     *
+     * @param ReflectionClass<object> $class
+     */
+    public static function propertyForFormerName(ReflectionClass $class, string $name): ?ReflectionProperty
+    {
+        if ($name === '' || self::isReservedName($name)
+            || ($class->hasProperty($name) && self::isSaved($class->getProperty($name)))
+        ) {
+            return null;
+        }
+
+        foreach (self::orderedProperties($class) as $property) {
+            if (in_array($name, self::formerNames($property), true) && self::isSaved($property)) {
+                return $property;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The old names a property's #[FormerlySerializedAs] attributes give, in
+     * the order they are written.
+     *
+     * @return list<string>
+     */
+    public static function formerNames(ReflectionProperty $property): array
+    {
+        $names = [];
+        $attributes = $property->getAttributes(FormerlySerializedAs::class, ReflectionAttribute::IS_INSTANCEOF);
+        foreach ($attributes as $attribute) {
+            // The arguments, not newInstance(): PHP doesn't instantiate the
+            // FormerlySerializedAsAttribute spelling.
+            $arguments = $attribute->getArguments();
+            $oldName = $arguments['oldName'] ?? $arguments[0] ?? null;
+            if (is_string($oldName) && $oldName !== '') {
+                $names[] = $oldName;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
      * Why a scene can't hold a value of a property's type, in a few words
      * for a message; null when it can. A scene holds a value of:
      * - no declared type, or a built-in type a file value can be: int,
@@ -193,22 +246,9 @@ final class SerializedProperties
      */
     public static function describe(string $className): array
     {
-        // The properties the class has: a base class's private property
-        // isn't one, as PHP doesn't give it to the subclass.
-        $class = new ReflectionClass($className);
-        $depth = [];
-        for ($level = $class, $index = 0; $level !== false; $level = $level->getParentClass(), ++$index) {
-            $depth[$level->getName()] = $index;
-        }
-
-        $properties = $class->getProperties();
-        // Base class first; within a class, in declaration order.
-        usort($properties, static fn (ReflectionProperty $a, ReflectionProperty $b): int =>
-            $depth[$b->getDeclaringClass()->getName()] <=> $depth[$a->getDeclaringClass()->getName()]);
-
         $saved = [];
         $unsaved = [];
-        foreach ($properties as $property) {
+        foreach (self::orderedProperties(new ReflectionClass($className)) as $property) {
             $reason = self::whyNotSaved($property);
             if ($reason === null) {
                 $saved[] = self::describeProperty($property);
@@ -218,6 +258,29 @@ final class SerializedProperties
         }
 
         return ['properties' => $saved, 'unsaved' => $unsaved];
+    }
+
+    /**
+     * The properties the class has, base class first and in declaration
+     * order within a class: the order describe() lists them in. A base
+     * class's private property isn't one, as PHP doesn't give it to the
+     * subclass.
+     *
+     * @param ReflectionClass<object> $class
+     * @return list<ReflectionProperty>
+     */
+    private static function orderedProperties(ReflectionClass $class): array
+    {
+        $depth = [];
+        for ($level = $class, $index = 0; $level !== false; $level = $level->getParentClass(), ++$index) {
+            $depth[$level->getName()] = $index;
+        }
+
+        $properties = $class->getProperties();
+        usort($properties, static fn (ReflectionProperty $a, ReflectionProperty $b): int =>
+            $depth[$b->getDeclaringClass()->getName()] <=> $depth[$a->getDeclaringClass()->getName()]);
+
+        return $properties;
     }
 
     /**
