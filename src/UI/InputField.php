@@ -258,6 +258,21 @@ final class InputField extends UIElement
     }
 
     /**
+     * Whether the field draws a white ring around itself while the keyboard or a gamepad has it selected.
+     *
+     * Turn it off when the field's own art shows the selection. Defaults to `true`.
+     */
+    public bool $showFocusRing {
+        get {
+            return (bool) ($this->getState()['showFocusRing'] ?? true);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_input_field_set_show_focus_ring', $this->getId(), $value);
+        }
+    }
+
+    /**
      * Whether the pointer is over the field. Read-only.
      */
     public bool $hovered {

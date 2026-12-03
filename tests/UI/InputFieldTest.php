@@ -24,7 +24,7 @@ namespace {
         'restore_on_cancel', 'editing', 'text_color', 'placeholder_color', 'caret_color', 'background_color',
         'hover_color', 'editing_color', 'disabled_color', 'outline_color', 'mask_character',
         'selection_anchor', 'selection_color', 'disabled_text_color', 'disabled_placeholder_color',
-        'disabled_outline_color',
+        'disabled_outline_color', 'show_focus_ring',
     ]);
 }
 
@@ -125,6 +125,7 @@ namespace Lenga\Engine\Tests\UI {
             self::assertFalse($field->editing);
             self::assertTrue($field->restoreOnCancel);
             self::assertTrue($field->interactable);
+            self::assertTrue($field->showFocusRing);
             self::assertSame(0.85, $field->caretBlinkRate);
             self::assertSame(1.0, $field->outlineWidth);
         }
@@ -145,6 +146,7 @@ namespace Lenga\Engine\Tests\UI {
             $field->caretPosition = 2;
             $field->restoreOnCancel = false;
             $field->interactable = false;
+            $field->showFocusRing = false;
             $field->fontSize = 30.0;
             $field->fontPath = 'Fonts/ui.ttf';
             $field->backgroundImage = 'Images/field.png';
@@ -158,6 +160,7 @@ namespace Lenga\Engine\Tests\UI {
                 ['caret_position', 7, 2],
                 ['restore_on_cancel', 7, false],
                 ['interactable', 7, false],
+                ['show_focus_ring', 7, false],
                 ['font_size', 7, 30.0],
                 ['font_path', 7, 'Fonts/ui.ttf'],
                 ['background_image', 7, 'Images/field.png'],

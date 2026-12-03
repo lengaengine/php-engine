@@ -96,6 +96,21 @@ final class Button extends UIElement
     }
 
     /**
+     * Whether the button draws a white ring around itself while the keyboard or a gamepad has it selected.
+     *
+     * Turn it off when the button's own art shows the selection. Defaults to `true`.
+     */
+    public bool $showFocusRing {
+        get {
+            return (bool) ($this->getState()['showFocusRing'] ?? true);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_button_set_show_focus_ring', $this->getId(), $value);
+        }
+    }
+
+    /**
      * Whether the pointer is currently over the button.
      *
      * Defaults to `false`.

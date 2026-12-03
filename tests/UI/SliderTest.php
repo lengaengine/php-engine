@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace {
     require_once __DIR__ . '/NativeUiTestDoubles.php';
 
-    lenga_ui_test_declare_setters('slider', ['disabled_color', 'disabled_fill_color', 'disabled_handle_color']);
+    lenga_ui_test_declare_setters('slider', ['disabled_color', 'disabled_fill_color', 'disabled_handle_color', 'show_focus_ring']);
 }
 
 namespace Lenga\Engine\Tests\UI {
@@ -57,6 +57,19 @@ namespace Lenga\Engine\Tests\UI {
                 ],
                 $GLOBALS['lenga_ui_test_state']['calls'],
             );
+        }
+
+        public function testFocusRingIsShownByDefault(): void
+        {
+            self::assertTrue($this->makeSlider()->showFocusRing);
+            self::assertFalse($this->makeSlider(['showFocusRing' => false])->showFocusRing);
+        }
+
+        public function testTurningTheFocusRingOffSendsItToTheEngine(): void
+        {
+            $this->makeSlider()->showFocusRing = false;
+
+            self::assertSame([['show_focus_ring', 13, false]], $GLOBALS['lenga_ui_test_state']['calls']);
         }
     }
 }
