@@ -24,7 +24,7 @@ namespace {
         'restore_on_cancel', 'editing', 'text_color', 'placeholder_color', 'caret_color', 'background_color',
         'hover_color', 'editing_color', 'disabled_color', 'outline_color', 'mask_character',
         'selection_anchor', 'selection_color', 'disabled_text_color', 'disabled_placeholder_color',
-        'disabled_outline_color', 'show_focus_ring',
+        'disabled_outline_color', 'show_focus_ring', 'letter_spacing',
     ]);
 }
 
@@ -315,6 +315,19 @@ namespace Lenga\Engine\Tests\UI {
                 ],
                 $this->calls(),
             );
+        }
+
+        public function testLetterSpacingDefaultsToZero(): void
+        {
+            self::assertSame(0.0, $this->makeField()->letterSpacing);
+            self::assertSame(0.04, $this->makeField(['letterSpacing' => 0.04])->letterSpacing);
+        }
+
+        public function testSettingLetterSpacingSendsItToTheEngine(): void
+        {
+            $this->makeField()->letterSpacing = 0.04;
+
+            self::assertSame([['letter_spacing', 7, 0.04]], $GLOBALS['lenga_ui_test_state']['calls']);
         }
     }
 }
