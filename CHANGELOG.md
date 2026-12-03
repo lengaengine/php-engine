@@ -28,6 +28,7 @@ All notable changes to `lenga/engine` will be documented in this file.
 
 ### Added
 
+- `Component::$transform`, the Transform of the component's GameObject, as `Behaviour::$transform` already has. Built-in components such as renderers and colliders no longer need `$component->gameObject->transform`.
 - `#[FormerlySerializedAs('oldName')]` (also written `#[FormerlySerializedAsAttribute('oldName')]`) keeps the values scenes and prefabs saved for a property after you rename it. Write the property's old name in the attribute, and the value saved under it loads into the renamed property. Repeat the attribute for more than one old name. When a scene holds values under both names, the value under the current name is used. The editor saves the value under the new name the next time it saves the scene or prefab.
 - Disabled colours for the content of interactable UI elements: `Button::$disabledTextColor` and `$disabledOutlineColor`, `Toggle::$disabledTextColor` and `$disabledCheckmarkColor`, `Slider::$disabledColor`, `$disabledFillColor` and `$disabledHandleColor`, and `InputField::$disabledTextColor`, `$disabledPlaceholderColor` and `$disabledOutlineColor`. An element that is not interactable draws its text, outline, checkmark, fill and handle in these colours. They default to a mid grey, `Color::fromRGBA(118, 118, 118)`, and a disabled slider's track to `Color::fromRGBA(56, 66, 82, 180)`, so an element that cannot be used looks dimmed with no change to a scene. Scenes saved before these properties existed load with the defaults.
 - `Lenga\Engine\UI\Toggle`, a UI element the player switches on and off, with `Canvas::createToggle()` and `Canvas::findToggleByName()`. Its properties cover the label, `$isOn`, `$interactable`, and the box, checkmark and disabled colours, images and sizes.
@@ -50,6 +51,10 @@ All notable changes to `lenga/engine` will be documented in this file.
 - `InputField`, a single-line text box in a Canvas, with `Canvas::createInputField()`, `UIElement::createInputField()` and `Canvas::findInputFieldByName()`. Players focus it like a Button; a click, Submit or typing starts editing, Enter submits and Escape cancels. Players can select text with Shift, the pointer, a double click (a word) or Ctrl+A (Cmd+A on macOS), move and delete by word, and copy, cut and paste; Password and Pin fields refuse copy and cut. `$text`, `$placeholder`, `$characterLimit`, `$contentType`, `$maskCharacter`, `$caretPosition`, `$selectionAnchor` and `$restoreOnCancel` set what it holds; `$selectedText`, `$editing`, `$valueChangedThisFrame`, `$submittedThisFrame`, `$cancelledThisFrame` and `$editEndedThisFrame` report what the player did; the `$valueChanged`, `$submitted`, `$cancelled` and `$editEnded` Signals pass the field to their listeners; `beginEditing()`, `endEditing()` and `selectAll()` act on it. Text, placeholder, selection, caret, background and outline have their own colour and size properties.
 - `InputFieldContentType` in `Lenga\Engine\Enumerations`: `Standard`, `IntegerNumber`, `DecimalNumber`, `Alphanumeric`, `Name`, `EmailAddress`, `Password` and `Pin`. Each decides which characters a field accepts and which keyboard phones show; Password and Pin show the mask character.
 - `UIElement::dispatchNativeEvent()` and `UIElement::releaseNativeElements()` (internal), which the engine calls to deliver UI events to scripts and to let go of destroyed elements.
+
+### Deprecated
+
+- `Renderer::setColor()` is removed in Lenga 0.11.0. It has been deprecated since 0.9.0 and now carries `#[\Deprecated]`, so each call logs a deprecation notice. Assign `$renderer->material = Material::fromColor(...)` instead.
 
 ## 0.9.1 - 2026-08-07
 
