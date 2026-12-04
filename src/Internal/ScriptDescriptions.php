@@ -60,7 +60,10 @@ final class ScriptDescriptions
                 return ['error' => "No class {$className} is declared, or the project's autoloader can't find it."];
             }
 
-            return SerializedProperties::describe($className);
+            return [
+                ...SerializedProperties::describe($className),
+                'uiEventMethods' => UiEventMethods::describe($className),
+            ];
         } catch (Throwable $exception) {
             return ['error' => "{$className} can't be loaded: {$exception->getMessage()}"];
         }

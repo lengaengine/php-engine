@@ -6,6 +6,7 @@ namespace Lenga\Engine\UI;
 
 use Lenga\Engine\Core\Color;
 use Lenga\Engine\Core\NativeEngine;
+use Lenga\Engine\Core\Signal;
 use Lenga\Engine\Core\Vector2;
 use Lenga\Engine\Internal\ColorBridge;
 
@@ -28,6 +29,29 @@ final class Toggle extends UIElement
      * The element type's name, as the engine reports it.
      */
     protected const string NATIVE_TYPE = 'Toggle';
+
+    /**
+     * Notifies listeners with the new on/off state after the UI update.
+     *
+     * A player adjustment or a script change can trigger this signal.
+     * Writing the current state does not trigger it. Use On Value Changed
+     * in the Inspector to bind a method that takes the new boolean state.
+     */
+    public private(set) Signal $valueChanged;
+
+    /** @internal Creates the wrapper for a native toggle. */
+    public function __construct(string $nameValue, int $elementId, ?int $canvasId)
+    {
+        parent::__construct($nameValue, $elementId, $canvasId);
+        $this->valueChanged = new Signal();
+    }
+
+    protected function receiveNativeValueEvent(string $event, string|float|bool $value): void
+    {
+        if ($event === 'valueChanged' && is_bool($value)) {
+            $this->valueChanged->dispatch($value);
+        }
+    }
 
     /** The label drawn to the right of the box. Defaults to the element's name. */
     public string $text {
