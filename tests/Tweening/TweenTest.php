@@ -208,6 +208,7 @@ namespace Lenga\Engine\Tests\Tweening {
     use Lenga\Engine\Rendering\PostProcessing;
     use Lenga\Engine\Rendering\Skybox;
     use Lenga\Engine\Tweening\EasingFunction;
+    use Lenga\Engine\UI\Text;
     use Lenga\Engine\Tweening\LoopMode;
     use Lenga\Engine\Tweening\Tween;
     use Lenga\Engine\Tweening\TweenHandle;
@@ -415,6 +416,26 @@ namespace Lenga\Engine\Tests\Tweening {
                 [['weight', 'damage', 0.5], ['weight', 'missing', 0.5], ['exposure', 0.4], ['clearExposure']],
                 $this->state()['scene'],
             );
+        }
+
+        public function testTextNumbersCarryTheirSeparators(): void
+        {
+            $text = new Text("Price", 21, 3);
+            $price = Tween::uiTextNumberTo($text, 1234.5, 0.4, decimals: 9, suffix: " €", decimalSeparator: ",", thousandsSeparator: ".");
+            self::assertSame([
+                "decimals" => 6,
+                "prefix" => "",
+                "suffix" => " €",
+                "decimalSeparator" => ",",
+                "thousandsSeparator" => ".",
+            ], array_intersect_key(
+                $this->state()["created"][$price->id]["options"],
+                array_flip(["decimals", "prefix", "suffix", "decimalSeparator", "thousandsSeparator"]),
+            ));
+
+            $score = Tween::uiTextNumberTo($text, 10.0, 0.4);
+            self::assertSame(".", $this->state()["created"][$score->id]["options"]["decimalSeparator"]);
+            self::assertSame("", $this->state()["created"][$score->id]["options"]["thousandsSeparator"]);
         }
 
         public function testAReleasedHandleAnswersWithoutTheEngine(): void

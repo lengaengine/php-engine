@@ -720,8 +720,16 @@ final class Tween
      * prefix and suffix, and writes `prefix + number + suffix` every frame. Use
      * it for scores, coins and timers.
      *
+     * The number is laid out as PHP's `number_format()` lays it out, with the
+     * separators you pass. Pass the separators the text already uses, so the
+     * tween reads its starting number correctly.
+     *
      * ```php
-     * Tween::uiTextNumberTo($this->scoreText, 1250, 0.3, decimals: 0, prefix: 'Score ');
+     * // Shows "Score 12,345" when it ends.
+     * Tween::uiTextNumberTo($this->scoreText, 12345, 0.6, prefix: 'Score ', thousandsSeparator: ',');
+     *
+     * // Shows "1.234,50 €".
+     * Tween::uiTextNumberTo($this->price, 1234.5, 0.4, decimals: 2, suffix: ' €', decimalSeparator: ',', thousandsSeparator: '.');
      * ```
      *
      * @param UIElement $target A {@see Text} or {@see Button}.
@@ -732,6 +740,8 @@ final class Tween
      * @param string $prefix Text shown before the number, such as `Score `.
      * @param string $suffix Text shown after the number, such as ` pts`.
      * @param float|null $from The number to count from. Null starts from the number in the text when the tween starts.
+     * @param string $decimalSeparator The text between the whole number and its decimals.
+     * @param string $thousandsSeparator The text between each group of three digits, such as `,` for `12,345`. Empty for none.
      * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
      */
     public static function uiTextNumberTo(
@@ -743,6 +753,8 @@ final class Tween
         string $prefix = '',
         string $suffix = '',
         ?float $from = null,
+        string $decimalSeparator = '.',
+        string $thousandsSeparator = '',
     ): TweenHandle {
         return self::play(
             self::uiTarget($target, 'textNumber'),
@@ -750,7 +762,13 @@ final class Tween
             $duration,
             $options,
             self::number($from),
-            ['decimals' => max(0, min(6, $decimals)), 'prefix' => $prefix, 'suffix' => $suffix],
+            [
+                'decimals' => max(0, min(6, $decimals)),
+                'prefix' => $prefix,
+                'suffix' => $suffix,
+                'decimalSeparator' => $decimalSeparator,
+                'thousandsSeparator' => $thousandsSeparator,
+            ],
         );
     }
 
