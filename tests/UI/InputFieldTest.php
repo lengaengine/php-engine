@@ -213,7 +213,7 @@ namespace Lenga\Engine\Tests\UI {
                 });
             }
 
-            UIElement::dispatchNativeEvent(7, 'valueChanged');
+            UIElement::dispatchNativeEvent(7, 'valueChanged', 'Updated text');
             UIElement::dispatchNativeEvent(7, 'submitted');
             UIElement::dispatchNativeEvent(7, 'cancelled');
             UIElement::dispatchNativeEvent(7, 'editEnded');

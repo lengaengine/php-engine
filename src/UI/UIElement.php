@@ -401,9 +401,14 @@ abstract class UIElement
      *
      * @internal Called by the C++ runtime after each UI frame.
      */
-    public static function dispatchNativeEvent(int $elementId, string $event): void
+    public static function dispatchNativeEvent(int $elementId, string $event, string|float|bool|null $value = null): void
     {
-        (self::$objects[$elementId] ?? null)?->receiveNativeEvent($event);
+        $element = self::$objects[$elementId] ?? null;
+        if ($value === null) {
+            $element?->receiveNativeEvent($event);
+        } else {
+            $element?->receiveNativeValueEvent($event, $value);
+        }
     }
 
     /**
@@ -426,6 +431,12 @@ abstract class UIElement
      */
     protected function receiveNativeEvent(string $event): void
     {
+    }
+
+    /** Receives a typed value when the engine event carries one. */
+    protected function receiveNativeValueEvent(string $event, string|float|bool $value): void
+    {
+        $this->receiveNativeEvent($event);
     }
 
     /**
