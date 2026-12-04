@@ -167,6 +167,21 @@ final class AudioMixer
         return (bool) NativeEngine::call('audio_mixer_set_channel_gain', $this->__serialize(), $channelId, $gain);
     }
 
+    /**
+     * Returns the gain a channel of this mixer has now.
+     *
+     * It is the multiplier {@see AudioMixer::setChannelGain()} sets and
+     * {@see \Lenga\Engine\Tweening\Tween::mixerChannelGainTo()} fades: 1 until
+     * a script changes it, and 0 for silence.
+     *
+     * @param string $channelId Channel ID saved on the mixer asset.
+     * @return float|null The linear gain, or null if the mixer or channel cannot be found.
+     */
+    public function getChannelGain(string $channelId): ?float
+    {
+        return NativeEngine::call('audio_mixer_get_channel_gain', $this->__serialize(), $channelId);
+    }
+
     private static function readAssetPath(mixed $value): string
     {
         if ($value instanceof self) {

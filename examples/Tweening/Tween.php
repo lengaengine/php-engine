@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace Game\Scripts;
 
-use Generator;
 use Lenga\Engine\Attributes\Tooltip;
 use Lenga\Engine\Core\Behaviour;
 use Lenga\Engine\Core\Collision2D;
+use Lenga\Engine\Core\Vector2;
 use Lenga\Engine\Core\Vector3;
 use Lenga\Engine\Tweening\EasingFunction;
+use Lenga\Engine\Tweening\LoopMode;
 use Lenga\Engine\Tweening\Tween;
 use Lenga\Engine\Tweening\TweenHandle;
 use Lenga\Engine\Tweening\TweenOptions;
 use Lenga\Engine\UI\Text;
 
 /**
- * A coin that floats up into place when the level starts, then pops and
- * counts the score up on the HUD when the player touches it.
+ * A coin that pops in when the level starts and bobs in place. When the
+ * player touches it, it jumps, spins away and counts the score up on the HUD.
  */
 final class CoinPickup extends Behaviour
 {
@@ -29,20 +30,30 @@ final class CoinPickup extends Behaviour
     public int $points = 10;
 
     private static int $score = 0;
-    private ?TweenHandle $float = null;
+    private ?TweenHandle $bob = null;
     private bool $collected = false;
 
     public function start(): void
     {
-        // relative() makes the target an offset, so the coin rises 0.25 units
-        // from wherever it was placed in the scene.
-        $this->float = Tween::moveLocalTo(
+        // Grow from nothing with a small overshoot, starting after a short delay.
+        Tween::scaleTo(
+            $this->transform,
+            Vector3::one(),
+            0.4,
+            TweenOptions::make()->delay(0.2)->ease(EasingFunction::EaseOutBack),
+            from: Vector3::zero(),
+        );
+
+        // Bob 0.25 units up and back down until the coin is collected.
+        // relative() makes the target an offset from where the coin was placed.
+        $this->bob = Tween::moveLocalTo(
             $this->transform,
             new Vector3(0.0, 0.25, 0.0),
             0.6,
             TweenOptions::make()
                 ->relative()
-                ->ease(EasingFunction::EaseInOutSine),
+                ->ease(EasingFunction::EaseInOutSine)
+                ->loop(-1, LoopMode::PingPong),
         );
     }
 
@@ -53,52 +64,43 @@ final class CoinPickup extends Behaviour
         }
 
         $this->collected = true;
-        $this->startCoroutine($this->collect());
-    }
-
-    private function collect(): Generator
-    {
-        // Stop the float-up first so only one tween moves the coin.
-        $this->float?->cancel();
-
-        // Two tweens started together run at the same time.
-        Tween::moveLocalTo(
-            $this->transform,
-            new Vector3(0.0, 0.5, 0.0),
-            0.15,
-            TweenOptions::make()->relative()->ease(EasingFunction::EaseOutQuad),
-        );
-        $pop = Tween::scaleTo(
-            $this->transform,
-            new Vector3(1.4, 1.4, 1.0),
-            0.15,
-            TweenOptions::make()->ease(EasingFunction::EaseOutCubic),
-        );
-
-        // wait() pauses this coroutine until the pop stops playing.
-        yield $pop->wait();
-
-        $shrink = Tween::scaleTo(
-            $this->transform,
-            new Vector3(0.0, 0.0, 1.0),
-            0.12,
-            TweenOptions::make()->ease(EasingFunction::EaseInQuad),
-        );
-
-        // The label counts from the number it shows now up to the new score.
+        $this->bob?->cancel();
         self::$score += $this->points;
+
+        // A sequence plays its steps in order: jump and spin together, then
+        // shrink away. The HUD counts up while the coin disappears.
+        Tween::sequence()
+            ->then(Tween::moveLocalTo(
+                $this->transform,
+                new Vector3(0.0, 0.5, 0.0),
+                0.2,
+                TweenOptions::make()->relative()->ease(EasingFunction::EaseOutQuad),
+            ))
+            ->with(Tween::rotateLocalTo(
+                $this->transform,
+                new Vector3(0.0, 0.0, 360.0),
+                0.35,
+                TweenOptions::make()->relative(),
+            ))
+            ->then(Tween::scaleTo(
+                $this->transform,
+                Vector3::zero(),
+                0.15,
+                TweenOptions::make()->ease(EasingFunction::EaseInBack),
+            ))
+            ->play(TweenOptions::make()->onComplete(fn () => $this->gameObject->setActive(false)));
+
         if ($this->scoreLabel !== null) {
+            // The label counts from the number it shows when the tween starts,
+            // and kicks once so the player notices the change.
             Tween::uiTextNumberTo(
                 $this->scoreLabel,
                 self::$score,
                 0.4,
-                TweenOptions::make()->ease(EasingFunction::EaseOutQuad),
+                TweenOptions::make()->ease(EasingFunction::EaseOutQuad)->replace(),
                 prefix: 'Score: ',
             );
+            Tween::uiPunchScale($this->scoreLabel, new Vector2(0.25, 0.25), 0.3);
         }
-
-        yield $shrink->wait();
-
-        $this->gameObject->setActive(false);
     }
 }

@@ -49,14 +49,10 @@ final class WaitForTween extends YieldInstruction
     }
 
     /**
-     * Returns `true` while the tween exists, is playing and has not completed.
+     * Returns `true` while the tween waits out its delay or moves.
      */
     public function keepWaiting(): bool
     {
-        if (!$this->handle->exists()) {
-            return false;
-        }
-
-        return $this->handle->isPlaying() && !$this->handle->isComplete();
+        return $this->handle->isPlaying;
     }
 }
