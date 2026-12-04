@@ -16,6 +16,7 @@ use Lenga\Engine\Interfaces\ComponentInterface;
 use Lenga\Engine\Interfaces\RendererInterface;
 use Lenga\Engine\Internal\ScriptExceptions;
 use Lenga\Engine\Internal\SerializedProperties;
+use Lenga\Engine\Internal\TweenDispatcher;
 use Lenga\Engine\UI\Canvas;
 use Lenga\Engine\UI\UIElement;
 use ReflectionClass;
@@ -1287,6 +1288,7 @@ abstract class Behaviour implements ComponentInterface
         } finally {
             $this->stopAllCoroutines();
             $this->releaseOwnedSignals();
+            TweenDispatcher::releaseOwner($this);
         }
     }
 
