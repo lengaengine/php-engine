@@ -163,378 +163,44 @@ final class Bindings
     // Tweening
     // ---------------------------------------------------------------------
 
-    public static function tweenMoveTo(
-        int $transformId,
-        float $x,
-        float $y,
-        float $z,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_move_to_by_transform_id',
-            $transformId,
-            $x,
-            $y,
-            $z,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
+    /**
+     * Creates a tween. See src/PhpBridge/PhpBridgeTweening.cpp for the target and option keys.
+     *
+     * @param array<string, int|string> $target
+     * @param list<float> $to
+     * @param array<string, mixed> $options
+     */
+    public static function tweenCreate(array $target, array $to, float $duration, array $options): int
+    {
+        return NativeEngine::call('tween_create', $target, $to, $duration, $options);
     }
 
-    public static function tweenMoveLocalTo(
-        int $transformId,
-        float $x,
-        float $y,
-        float $z,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_move_local_to_by_transform_id',
-            $transformId,
-            $x,
-            $y,
-            $z,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
+    public static function tweenSequenceCreate(): int
+    {
+        return NativeEngine::call('tween_sequence_create');
     }
 
-    public static function tweenScaleTo(
-        int $transformId,
-        float $x,
-        float $y,
-        float $z,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_scale_to_by_transform_id',
-            $transformId,
-            $x,
-            $y,
-            $z,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
+    public static function tweenSequenceAppend(int $sequenceId, int $tweenId, bool $join): bool
+    {
+        return NativeEngine::call('tween_sequence_append', $sequenceId, $tweenId, $join);
     }
 
-    public static function tweenRotateTo(
-        int $transformId,
-        float $x,
-        float $y,
-        float $z,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_rotate_to_by_transform_id',
-            $transformId,
-            $x,
-            $y,
-            $z,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
+    public static function tweenSequenceAppendInterval(int $sequenceId, float $seconds): bool
+    {
+        return NativeEngine::call('tween_sequence_append_interval', $sequenceId, $seconds);
     }
 
-    public static function tweenRotateLocalTo(
-        int $transformId,
-        float $x,
-        float $y,
-        float $z,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_rotate_local_to_by_transform_id',
-            $transformId,
-            $x,
-            $y,
-            $z,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
+    public static function tweenSequenceAppendCallback(int $sequenceId): ?int
+    {
+        return NativeEngine::call('tween_sequence_append_callback', $sequenceId);
     }
 
-    public static function tweenUiAnchorMinTo(
-        int $elementId,
-        float $x,
-        float $y,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_ui_anchor_min_to_by_element_id',
-            $elementId,
-            $x,
-            $y,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
-    }
-
-    public static function tweenUiAnchorMaxTo(
-        int $elementId,
-        float $x,
-        float $y,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_ui_anchor_max_to_by_element_id',
-            $elementId,
-            $x,
-            $y,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
-    }
-
-    public static function tweenUiPivotTo(
-        int $elementId,
-        float $x,
-        float $y,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_ui_pivot_to_by_element_id',
-            $elementId,
-            $x,
-            $y,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
-    }
-
-    public static function tweenUiAnchoredPositionTo(
-        int $elementId,
-        float $x,
-        float $y,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_ui_anchored_position_to_by_element_id',
-            $elementId,
-            $x,
-            $y,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
-    }
-
-    public static function tweenUiSizeDeltaTo(
-        int $elementId,
-        float $x,
-        float $y,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_ui_size_delta_to_by_element_id',
-            $elementId,
-            $x,
-            $y,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
-    }
-
-    public static function tweenUiScaleTo(
-        int $elementId,
-        float $x,
-        float $y,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_ui_scale_to_by_element_id',
-            $elementId,
-            $x,
-            $y,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
-    }
-
-    public static function tweenUiRotationTo(
-        int $elementId,
-        float $rotation,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_ui_rotation_to_by_element_id',
-            $elementId,
-            $rotation,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
-    }
-
-    public static function tweenUiTextNumberTo(
-        int $elementId,
-        float $value,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-        int $decimals,
-        string $prefix,
-        string $suffix,
-    ): int {
-        return NativeEngine::call('tween_ui_text_number_to_by_element_id',
-            $elementId,
-            $value,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-            $decimals,
-            $prefix,
-            $suffix,
-        );
-    }
-
-    public static function tweenUiScalarTo(
-        int $elementId,
-        string $property,
-        float $value,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_ui_scalar_to_by_element_id',
-            $elementId,
-            $property,
-            $value,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
-    }
-
-    public static function tweenSpriteColorTo(
-        int $componentId,
-        float $red,
-        float $green,
-        float $blue,
-        float $alpha,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_sprite_color_to',
-            $componentId,
-            $red,
-            $green,
-            $blue,
-            $alpha,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
-    }
-
-    public static function tweenUiColorTo(
-        int $elementId,
-        string $property,
-        float $red,
-        float $green,
-        float $blue,
-        float $alpha,
-        float $duration,
-        float $delay,
-        string $ease,
-        bool $useUnscaledTime,
-        bool $relative,
-    ): int {
-        return NativeEngine::call('tween_ui_color_to_by_element_id',
-            $elementId,
-            $property,
-            $red,
-            $green,
-            $blue,
-            $alpha,
-            $duration,
-            $delay,
-            $ease,
-            $useUnscaledTime,
-            $relative,
-        );
+    /**
+     * @param array<string, mixed> $options
+     */
+    public static function tweenSequencePlay(int $sequenceId, array $options): bool
+    {
+        return NativeEngine::call('tween_sequence_play', $sequenceId, $options);
     }
 
     public static function tweenPause(int $tweenId): bool
@@ -552,18 +218,31 @@ final class Bindings
         return NativeEngine::call('tween_cancel', $tweenId);
     }
 
-    public static function tweenIsComplete(int $tweenId): bool
+    public static function tweenComplete(int $tweenId): bool
     {
-        return NativeEngine::call('tween_is_complete', $tweenId);
+        return NativeEngine::call('tween_complete', $tweenId);
     }
 
-    public static function tweenIsPlaying(int $tweenId): bool
+    public static function tweenState(int $tweenId): ?string
     {
-        return NativeEngine::call('tween_is_playing', $tweenId);
+        return NativeEngine::call('tween_state', $tweenId);
     }
 
-    public static function tweenExists(int $tweenId): bool
+    public static function tweenGetTimeScale(int $tweenId): ?float
     {
-        return NativeEngine::call('tween_exists', $tweenId);
+        return NativeEngine::call('tween_get_time_scale', $tweenId);
+    }
+
+    public static function tweenSetTimeScale(int $tweenId, float $scale): bool
+    {
+        return NativeEngine::call('tween_set_time_scale', $tweenId, $scale);
+    }
+
+    /**
+     * @param array<string, int|string> $target
+     */
+    public static function tweenCancelAll(array $target): int
+    {
+        return NativeEngine::call('tween_cancel_all', $target);
     }
 }
