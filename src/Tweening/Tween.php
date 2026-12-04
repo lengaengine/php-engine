@@ -782,6 +782,7 @@ final class Tween
      * - `fontSize`: a {@see Text} or {@see Button}'s font size
      * - `outlineWidth`: a {@see Button}'s outline width
      * - `textNumber`: the number shown in a {@see Text} or {@see Button}; {@see Tween::uiTextNumberTo()} adds formatting
+     * - `groupAlpha`: the alpha of any element's {@see \Lenga\Engine\UI\UIGroup}
      *
      * @param UIElement $target The UI element to animate.
      * @param string $property The property name from the list above.
@@ -842,6 +843,37 @@ final class Tween
         ?float $from = null,
     ): TweenHandle {
         return self::uiPropertyTo($target, 'fontSize', $to, $duration, $options, $from);
+    }
+
+    /**
+     * Fades a UI element and everything under it, through the alpha of its
+     * {@see \Lenga\Engine\UI\UIGroup}. Use it on a panel to fade a whole menu,
+     * a dialog or a HUD in or out at once.
+     *
+     * ```php
+     * // Fade the game-over panel in over half a second.
+     * Tween::uiGroupAlphaTo($this->gameOverPanel, 1.0, 0.5, from: 0.0);
+     * ```
+     *
+     * The alpha stays between 0 and 1. Elements at alpha 0 still take clicks;
+     * turn off {@see \Lenga\Engine\UI\UIGroup::$blocksRaycasts} or
+     * {@see \Lenga\Engine\UI\UIGroup::$interactable} on a panel you have faded out.
+     *
+     * @param UIElement $target Any UI element.
+     * @param float $to The end alpha, from 0 to 1, or the amount to add when the options are relative.
+     * @param float $duration Length of the tween in seconds. With 0 or less, the value jumps to the end on the next frame.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param float|null $from The alpha to start from. Null starts from the alpha the element has when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     */
+    public static function uiGroupAlphaTo(
+        UIElement $target,
+        float $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        ?float $from = null,
+    ): TweenHandle {
+        return self::uiPropertyTo($target, 'groupAlpha', $to, $duration, $options, $from);
     }
 
     /**

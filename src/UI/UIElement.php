@@ -11,7 +11,8 @@ use RuntimeException;
  * The base class of every UI element on a {@see Canvas}: {@see Text}, {@see Image}, {@see Button} and {@see Slider}.
  *
  * It holds what all elements share: a name, visibility, draw order, a place in
- * the UI hierarchy and a {@see RectTransform} for layout. Elements are created
+ * the UI hierarchy, a {@see RectTransform} for layout and a {@see UIGroup} that
+ * fades, locks or lets clicks through the element and its children. Elements are created
  * in the editor or with the `create...()` methods; scripts never construct them.
  *
  * Get an element by assigning it to a typed public field of your Behaviour in
@@ -45,6 +46,8 @@ abstract class UIElement
 
     private readonly RectTransform $rectTransformValue;
 
+    private readonly UIGroup $groupValue;
+
     /**
      * @internal
      * @param string $nameValue The element name.
@@ -57,6 +60,7 @@ abstract class UIElement
         private readonly ?int $canvasId,
     ) {
         $this->rectTransformValue = new RectTransform($elementId);
+        $this->groupValue = new UIGroup($elementId);
     }
 
     /** The element's name, as shown in the Hierarchy. */
@@ -129,6 +133,34 @@ abstract class UIElement
     public RectTransform $rectTransform {
         get {
             return $this->rectTransformValue;
+        }
+    }
+
+    /**
+     * The element's UI Group: an alpha, an Interactable switch and a Blocks
+     * Raycasts switch that apply to the element and everything under it.
+     *
+     * ```php
+     * $this->shopPanel->group->alpha = 0.5;
+     * ```
+     */
+    public UIGroup $group {
+        get {
+            return $this->groupValue;
+        }
+    }
+
+    /**
+     * Whether the element takes input now.
+     *
+     * True for a {@see Button}, {@see Toggle}, {@see Slider} or {@see InputField}
+     * whose own `interactable` setting is on, when no {@see UIGroup} on it or
+     * above it has {@see UIGroup::$interactable} off. Always `false` for
+     * elements that never take input, such as {@see Text} and {@see Image}.
+     */
+    public bool $interactableInHierarchy {
+        get {
+            return (bool) ($this->getState()['interactableInHierarchy'] ?? false);
         }
     }
 
@@ -455,6 +487,7 @@ abstract class UIElement
      *     visible?: bool,
      *     activeInHierarchy?: bool,
      *     sortOrder?: int,
+     *     group?: array{alpha?: float, interactable?: bool, blocksRaycasts?: bool},
      *     canvasId?: int|null,
      *     parentId?: int|null,
      *     rectTransform?: array{
@@ -477,6 +510,7 @@ abstract class UIElement
      *     sdfSoftness?: float,
      *     spritePath?: string,
      *     interactable?: bool,
+     *     interactableInHierarchy?: bool,
      *     showFocusRing?: bool,
      *     hovered?: bool,
      *     pressed?: bool,
@@ -531,6 +565,7 @@ abstract class UIElement
          *     visible?: bool,
          *     activeInHierarchy?: bool,
          *     sortOrder?: int,
+         *     group?: array{alpha?: float, interactable?: bool, blocksRaycasts?: bool},
          *     canvasId?: int|null,
          *     parentId?: int|null,
          *     rectTransform?: array{
@@ -553,6 +588,7 @@ abstract class UIElement
          *     sdfSoftness?: float,
          *     spritePath?: string,
          *     interactable?: bool,
+         *     interactableInHierarchy?: bool,
          *     showFocusRing?: bool,
          *     hovered?: bool,
          *     pressed?: bool,

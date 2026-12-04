@@ -438,6 +438,17 @@ namespace Lenga\Engine\Tests\Tweening {
             self::assertSame("", $this->state()["created"][$score->id]["options"]["thousandsSeparator"]);
         }
 
+        public function testGroupAlphaTweensFadeAnElementAndItsChildren(): void
+        {
+            $panel = new Text("Panel", 22, 3);
+            $fade = Tween::uiGroupAlphaTo($panel, 0.0, 0.25, from: 1.0);
+            $created = $this->state()["created"][$fade->id];
+
+            self::assertSame(["type" => "uiElement", "id" => 22, "property" => "groupAlpha"], $created["target"]);
+            self::assertSame([0.0], $created["to"]);
+            self::assertSame(0.25, $created["duration"]);
+        }
+
         public function testAReleasedHandleAnswersWithoutTheEngine(): void
         {
             $handle = Tween::valueTo(0.0, 1.0, 1.0, static function (float $value): void {
