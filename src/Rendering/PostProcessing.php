@@ -47,6 +47,33 @@ final class PostProcessing
     }
 
     /**
+     * Sets how strongly one layer shows, from 0 (not at all) to 1 (in full),
+     * and keeps the rest of its settings.
+     *
+     * Use it to fade an effect without rebuilding its settings. To fade over
+     * time, use {@see \Lenga\Engine\Tweening\Tween::postProcessingWeightTo()}.
+     *
+     * @param string $key The key the layer was added with.
+     * @param float $weight The new weight. Values outside 0 to 1 are treated as the nearest end.
+     * @return bool Whether the active scene contains the layer. Returns false for a weight that is not a finite number.
+     */
+    public static function setOverrideWeight(string $key, float $weight): bool
+    {
+        return NativeEngine::call('scene_set_post_processing_override_weight', $key, $weight);
+    }
+
+    /**
+     * Returns how strongly one layer shows, from 0 to 1, or null when the
+     * active scene does not contain the layer.
+     *
+     * @param string $key The key the layer was added with.
+     */
+    public static function getOverrideWeight(string $key): ?float
+    {
+        return NativeEngine::call('scene_get_post_processing_override_weight', $key);
+    }
+
+    /**
      * Removes one layer. Returns false when the active scene did not contain it.
      *
      * Use it to end your own effect without removing layers that other scripts added.

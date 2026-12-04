@@ -42,8 +42,8 @@ final class TweenHandle
      */
     public ?TweenState $state {
         get {
-            if ($this->id === 0) {
-                return null;
+            if (!$this->isTracked()) {
+                return $this->outcome;
             }
             $state = Bindings::tweenState($this->id);
             return $state !== null ? TweenState::from($state) : $this->outcome;
@@ -71,10 +71,12 @@ final class TweenHandle
      * time the tween follows. Values below 0 are treated as 0.
      */
     public float $timeScale {
-        get => Bindings::tweenGetTimeScale($this->id) ?? $this->lastTimeScale;
+        get => ($this->isTracked() ? Bindings::tweenGetTimeScale($this->id) : null) ?? $this->lastTimeScale;
         set {
             $this->lastTimeScale = max(0.0, $value);
-            Bindings::tweenSetTimeScale($this->id, $this->lastTimeScale);
+            if ($this->isTracked()) {
+                Bindings::tweenSetTimeScale($this->id, $this->lastTimeScale);
+            }
         }
     }
 
@@ -103,6 +105,15 @@ final class TweenHandle
     }
 
     /**
+     * Whether the engine still tracks the tween. A released tween has ended,
+     * and its handle answers from the outcome it recorded.
+     */
+    private function isTracked(): bool
+    {
+        return $this->id !== 0 && $this->outcome === null;
+    }
+
+    /**
      * Pauses the tween where it is until {@see TweenHandle::resume()} is called.
      *
      * This affects only this tween. Game pause stops every tween that uses scaled time.
@@ -111,7 +122,7 @@ final class TweenHandle
      */
     public function pause(): bool
     {
-        return Bindings::tweenPause($this->id);
+        return $this->isTracked() && Bindings::tweenPause($this->id);
     }
 
     /**
@@ -121,7 +132,7 @@ final class TweenHandle
      */
     public function resume(): bool
     {
-        return Bindings::tweenResume($this->id);
+        return $this->isTracked() && Bindings::tweenResume($this->id);
     }
 
     /**
@@ -133,7 +144,7 @@ final class TweenHandle
      */
     public function cancel(): bool
     {
-        return Bindings::tweenCancel($this->id);
+        return $this->isTracked() && Bindings::tweenCancel($this->id);
     }
 
     /**
@@ -148,7 +159,7 @@ final class TweenHandle
      */
     public function complete(): bool
     {
-        return Bindings::tweenComplete($this->id);
+        return $this->isTracked() && Bindings::tweenComplete($this->id);
     }
 
     /**

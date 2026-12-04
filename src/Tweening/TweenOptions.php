@@ -41,6 +41,8 @@ final class TweenOptions
      * @param Closure|null $onLoopComplete Runs each time the tween finishes a play and starts another.
      * @param Closure|null $onUpdate Runs on every frame the tween moves its value.
      * @param Closure|null $onKill Runs when the tween stops before its end.
+     * @param string $group The group the tween belongs to, or an empty string for none.
+     * @param bool $speedBased Whether the duration is a speed in units per second instead of seconds.
      */
     public function __construct(
         public float $delay = 0.0,
@@ -54,6 +56,8 @@ final class TweenOptions
         public ?Closure $onLoopComplete = null,
         public ?Closure $onUpdate = null,
         public ?Closure $onKill = null,
+        public string $group = '',
+        public bool $speedBased = false,
     ) {
     }
 
@@ -225,6 +229,64 @@ final class TweenOptions
     {
         $clone = clone $this;
         $clone->onKill = $callback;
+        return $clone;
+    }
+
+    /**
+     * Returns a copy that puts the tween in a named group.
+     *
+     * Pause, resume, cancel or finish every tween of a group at once with
+     * {@see Tween::pauseGroup()}, {@see Tween::resumeGroup()},
+     * {@see Tween::cancelGroup()} and {@see Tween::completeGroup()}. Use groups
+     * for effects that belong together, such as every tween of a menu or of
+     * one level's decorations.
+     *
+     * ```php
+     * $menuTweens = TweenOptions::make()->unscaled()->group('pause-menu');
+     * Tween::uiMoveTo($this->panel, Vector2::zero(), 0.3, $menuTweens);
+     * Tween::uiColorTo($this->backdrop, ['r' => 0, 'g' => 0, 'b' => 0, 'a' => 180], 0.3, $menuTweens);
+     *
+     * // Later, when the menu closes:
+     * Tween::cancelGroup('pause-menu');
+     * ```
+     *
+     * A tween inside a sequence follows its sequence: give the group to the
+     * options of {@see TweenSequence::play()} instead.
+     *
+     * @param string $group The group's name. An empty string removes the tween from any group.
+     */
+    public function group(string $group): self
+    {
+        $clone = clone $this;
+        $clone->group = $group;
+        return $clone;
+    }
+
+    /**
+     * Returns a copy that reads the tween's duration as a speed.
+     *
+     * The tween then moves at a steady number of units per second, whatever
+     * the distance: world units for positions, degrees for rotations, canvas
+     * pixels for UI positions, and the value's own units for numbers. The time
+     * it takes is worked out when the tween starts, from its start and end
+     * values. Use it for objects that should always travel at the same speed,
+     * such as a lift between floors at different heights.
+     *
+     * ```php
+     * // Travel at 4 units per second to the next floor.
+     * Tween::moveTo($this->transform, $floorPosition, 4.0, TweenOptions::make()->speedBased());
+     * ```
+     *
+     * Punch and shake tweens have no distance to travel, so they cannot be
+     * speed based. A speed-based tween cannot join a sequence, because the
+     * sequence places its steps before they start.
+     *
+     * @param bool $speedBased True to read the duration as units per second.
+     */
+    public function speedBased(bool $speedBased = true): self
+    {
+        $clone = clone $this;
+        $clone->speedBased = $speedBased;
         return $clone;
     }
 }

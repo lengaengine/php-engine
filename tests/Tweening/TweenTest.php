@@ -127,6 +127,44 @@ namespace {
         return 0;
     }
 
+    function lenga_internal_tween_group_control(string $group, string $action): int
+    {
+        $GLOBALS['lenga_tween_test_state']['groups'][] = [$group, $action];
+
+        return 2;
+    }
+
+    function lenga_internal_scene_set_post_processing_override_weight(string $key, float $weight): bool
+    {
+        $GLOBALS['lenga_tween_test_state']['scene'][] = ['weight', $key, $weight];
+
+        return $key === 'damage';
+    }
+
+    function lenga_internal_scene_get_post_processing_override_weight(string $key): ?float
+    {
+        return $key === 'damage' ? 0.25 : null;
+    }
+
+    function lenga_internal_skybox_set_exposure(float $exposure): bool
+    {
+        $GLOBALS['lenga_tween_test_state']['scene'][] = ['exposure', $exposure];
+
+        return true;
+    }
+
+    function lenga_internal_skybox_clear_exposure(): bool
+    {
+        $GLOBALS['lenga_tween_test_state']['scene'][] = ['clearExposure'];
+
+        return true;
+    }
+
+    function lenga_internal_skybox_get_exposure(): ?float
+    {
+        return 1.5;
+    }
+
     function lenga_tween_test_control(int $id, string $newState): bool
     {
         $state = &$GLOBALS['lenga_tween_test_state'];
@@ -151,13 +189,24 @@ namespace {
 }
 
 namespace Lenga\Engine\Tests\Tweening {
+    use Lenga\Engine\Audio\AudioSource;
     use Lenga\Engine\Core\Behaviour;
+    use Lenga\Engine\Core\Camera;
     use Lenga\Engine\Core\Color;
+    use Lenga\Engine\Core\DirectionalLight;
+    use Lenga\Engine\Core\GameObject;
+    use Lenga\Engine\Core\MeshRenderer;
+    use Lenga\Engine\Core\PointLight;
+    use Lenga\Engine\Core\PointLight2D;
+    use Lenga\Engine\Core\Quaternion;
+    use Lenga\Engine\Core\Transform;
     use Lenga\Engine\Core\Vector2;
     use Lenga\Engine\Core\Vector3;
     use Lenga\Engine\Core\WaitForTween;
     use Lenga\Engine\Internal\BehaviourBridge;
     use Lenga\Engine\Internal\TweenDispatcher;
+    use Lenga\Engine\Rendering\PostProcessing;
+    use Lenga\Engine\Rendering\Skybox;
     use Lenga\Engine\Tweening\EasingFunction;
     use Lenga\Engine\Tweening\LoopMode;
     use Lenga\Engine\Tweening\Tween;
@@ -198,6 +247,8 @@ namespace Lenga\Engine\Tests\Tweening {
                 'cancelled' => [],
                 'cancelAll' => [],
                 'timeScales' => [],
+                'groups' => [],
+                'scene' => [],
             ];
             $GLOBALS['lenga_script_exception_reports'] = [];
         }
@@ -229,6 +280,7 @@ namespace Lenga\Engine\Tests\Tweening {
                     ->relative()
                     ->loop(3, LoopMode::PingPong)
                     ->replace()
+                    ->group('hud')
                     ->onComplete(static function (): void {
                     }),
             );
@@ -244,10 +296,143 @@ namespace Lenga\Engine\Tests\Tweening {
                 'loops' => 3,
                 'loopMode' => 'PingPong',
                 'events' => TweenDispatcher::EVENT_UPDATE | TweenDispatcher::EVENT_COMPLETE,
+                'group' => 'hud',
+                'speedBased' => false,
                 'relative' => true,
                 'replace' => true,
                 'from' => [2.0],
             ], $created['options']);
+        }
+
+        public function testPitchAndTimeScaleTweensNameTheirTargets(): void
+        {
+            $pitch = Tween::audioPitchTo(new AudioSource(new GameObject('Radio', instanceId: 7), 9), 0.5, 1.0, from: 1.0);
+            self::assertSame(9, $this->state()['created'][$pitch->id]['target']['id']);
+            self::assertSame('audioSourcePitch', $this->state()['created'][$pitch->id]['target']['type']);
+            self::assertSame([1.0], $this->state()['created'][$pitch->id]['options']['from']);
+
+            $slowMotion = Tween::timeScaleTo(0.2, 0.1, TweenOptions::make()->speedBased());
+            self::assertSame(['type' => 'timeScale'], $this->state()['created'][$slowMotion->id]['target']);
+            self::assertTrue($this->state()['created'][$slowMotion->id]['options']['speedBased']);
+            self::assertNull($this->state()['created'][$slowMotion->id]['options']['from']);
+        }
+
+        public function testGroupControlsReachTheEngine(): void
+        {
+            self::assertSame(2, Tween::pauseGroup('menu'));
+            self::assertSame(2, Tween::resumeGroup('menu'));
+            self::assertSame(2, Tween::cancelGroup('menu'));
+            self::assertSame(2, Tween::completeGroup('decor'));
+            self::assertSame(
+                [['menu', 'pause'], ['menu', 'resume'], ['menu', 'cancel'], ['decor', 'complete']],
+                $this->state()['groups'],
+            );
+        }
+
+        public function testASpeedBasedSequenceIsRefused(): void
+        {
+            $sequence = Tween::sequence()->wait(1.0);
+
+            $this->expectException(LogicException::class);
+            $sequence->play(TweenOptions::make()->speedBased());
+        }
+
+        public function testRotationTweensSendQuaternionsAndLookAtSendsThePoint(): void
+        {
+            $transform = new Transform(nativeId: 5);
+            $turn = Tween::rotateToQuaternion($transform, new Quaternion(0.0, 0.5, 0.0, 0.75), 1.0, from: Quaternion::identity());
+            $created = $this->state()['created'][$turn->id];
+            self::assertSame(['type' => 'transform', 'id' => 5, 'property' => 'worldRotation'], $created['target']);
+            self::assertSame([0.0, 0.5, 0.0, 0.75], $created['to']);
+            self::assertSame([0.0, 0.0, 0.0, 1.0], $created['options']['from']);
+
+            $local = Tween::rotateLocalToQuaternion($transform, Quaternion::identity(), 1.0);
+            self::assertSame('localRotation', $this->state()['created'][$local->id]['target']['property']);
+
+            $face = Tween::lookAtTo($transform, new Vector3(1.0, 2.0, 3.0), 0.5);
+            $created = $this->state()['created'][$face->id];
+            self::assertSame('worldRotation', $created['target']['property']);
+            self::assertSame([1.0, 2.0, 3.0], $created['to']);
+            self::assertTrue($created['options']['lookAt']);
+        }
+
+        public function testLightCameraAndMaterialTweensNameTheirTargets(): void
+        {
+            $lamp = new PointLight(new GameObject('Lamp', instanceId: 3), 11);
+            $glow = new PointLight2D(new GameObject('Glow', instanceId: 4), 12);
+            $sun = new DirectionalLight(new GameObject('Sun', instanceId: 5), 13);
+            $camera = new Camera(new GameObject('Camera', instanceId: 6), 14);
+            $crate = new MeshRenderer(new GameObject('Crate', instanceId: 8), 15);
+
+            $handles = [
+                Tween::lightIntensityTo($lamp, 2.0, 1.0),
+                Tween::lightColorTo($sun, ['r' => 255, 'g' => 128, 'b' => 0], 1.0),
+                Tween::lightRangeTo($lamp, 4.0, 1.0),
+                Tween::lightRadiusTo($glow, 6.0, 1.0, from: 2.0),
+                Tween::cameraFieldOfViewTo($camera, 30.0, 1.0),
+                Tween::cameraOrthographicSizeTo($camera, 3.0, 1.0),
+                Tween::materialColorTo($crate, ['r' => 255, 'g' => 0, 'b' => 0], 0.2, slot: 2),
+            ];
+            $targets = array_map(fn (TweenHandle $handle) => $this->state()['created'][$handle->id]['target'], $handles);
+
+            self::assertSame([
+                ['type' => 'light', 'id' => 11, 'property' => 'intensity'],
+                ['type' => 'light', 'id' => 13, 'property' => 'color'],
+                ['type' => 'light', 'id' => 11, 'property' => 'range'],
+                ['type' => 'light', 'id' => 12, 'property' => 'radius'],
+                ['type' => 'camera', 'id' => 14, 'property' => 'fieldOfView'],
+                ['type' => 'camera', 'id' => 14, 'property' => 'orthographicSize'],
+                ['type' => 'materialColor', 'id' => 15, 'slot' => 2],
+            ], $targets);
+            self::assertSame([255.0, 128.0, 0.0, 255.0], $this->state()['created'][$handles[1]->id]['to']);
+            self::assertSame([2.0], $this->state()['created'][$handles[3]->id]['options']['from']);
+
+            Tween::cancelAll($lamp);
+            Tween::cancelAll($camera);
+            Tween::cancelAll($crate);
+            self::assertSame([
+                ['type' => 'light', 'id' => 11, 'property' => 'intensity'],
+                ['type' => 'camera', 'id' => 14, 'property' => 'fieldOfView'],
+                ['type' => 'materialColor', 'id' => 15, 'slot' => 0],
+            ], $this->state()['cancelAll']);
+        }
+
+        public function testSceneSettingTweensAndTheirSetters(): void
+        {
+            $weight = Tween::postProcessingWeightTo('damage', 0.0, 0.4, from: 1.0);
+            self::assertSame(['type' => 'postProcessingWeight', 'key' => 'damage'], $this->state()['created'][$weight->id]['target']);
+            $dusk = Tween::skyboxExposureTo(0.3, 2.0);
+            self::assertSame(['type' => 'skyboxExposure'], $this->state()['created'][$dusk->id]['target']);
+
+            self::assertTrue(PostProcessing::setOverrideWeight('damage', 0.5));
+            self::assertFalse(PostProcessing::setOverrideWeight('missing', 0.5));
+            self::assertSame(0.25, PostProcessing::getOverrideWeight('damage'));
+            self::assertNull(PostProcessing::getOverrideWeight('missing'));
+            self::assertTrue(Skybox::setExposure(0.4));
+            self::assertTrue(Skybox::clearExposure());
+            self::assertSame(1.5, Skybox::getExposure());
+            self::assertSame(
+                [['weight', 'damage', 0.5], ['weight', 'missing', 0.5], ['exposure', 0.4], ['clearExposure']],
+                $this->state()['scene'],
+            );
+        }
+
+        public function testAReleasedHandleAnswersWithoutTheEngine(): void
+        {
+            $handle = Tween::valueTo(0.0, 1.0, 1.0, static function (float $value): void {
+            });
+            $handle->timeScale = 2.0;
+            TweenDispatcher::dispatch([[$handle->id, TweenDispatcher::EVENT_RELEASE, [], 0, 'Cancelled']]);
+            // The engine forgets a released tween; its ID could belong to nothing now.
+            $GLOBALS['lenga_tween_test_state']['states'][$handle->id] = 'Playing';
+
+            self::assertSame(TweenState::Cancelled, $handle->state);
+            self::assertFalse($handle->pause());
+            self::assertFalse($handle->resume());
+            self::assertFalse($handle->cancel());
+            self::assertFalse($handle->complete());
+            self::assertSame(2.0, $handle->timeScale);
+            self::assertSame([], $this->state()['cancelled']);
         }
 
         public function testLoopTreatsZeroAsOnePlayAndNegativeCountsAsForever(): void

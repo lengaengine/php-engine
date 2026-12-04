@@ -7,7 +7,15 @@ namespace Lenga\Engine\Tweening;
 use Closure;
 use Lenga\Engine\Audio\AudioMixer;
 use Lenga\Engine\Audio\AudioSource;
+use Lenga\Engine\Core\Camera;
 use Lenga\Engine\Core\Color;
+use Lenga\Engine\Core\DirectionalLight;
+use Lenga\Engine\Core\GlobalLight2D;
+use Lenga\Engine\Core\PointLight;
+use Lenga\Engine\Core\PointLight2D;
+use Lenga\Engine\Core\Quaternion;
+use Lenga\Engine\Core\Renderer;
+use Lenga\Engine\Core\SpriteLight2D;
 use Lenga\Engine\Core\SpriteRenderer;
 use Lenga\Engine\Core\Transform;
 use Lenga\Engine\Core\Vector2;
@@ -167,6 +175,107 @@ final class Tween
         ?Vector3 $from = null,
     ): TweenHandle {
         return self::play(self::transformTarget($transform, 'localEulerAngles'), self::vector3($toEulerAngles), $duration, $options, self::vector3($from));
+    }
+
+    /**
+     * Turns a Transform to a world rotation along the shortest arc.
+     *
+     * Use it when you have a {@see Quaternion}, such as one from
+     * {@see Quaternion::lookRotation()}, or when Euler angles would take a
+     * long way round or wobble near straight up. The turn never goes past
+     * half a circle; for a full spin, tween Euler angles with
+     * {@see Tween::rotateTo()} instead.
+     *
+     * With relative options, the end rotation is the start rotation turned
+     * by `$to` around the object's own axes, and
+     * {@see LoopMode::Incremental} keeps turning by the same amount on each play.
+     *
+     * @param Transform $transform The Transform to turn, usually `$this->transform`.
+     * @param Quaternion $to The world end rotation, or the turn to add when the options are relative.
+     * @param float $duration Length of the tween in seconds, or degrees per second with {@see TweenOptions::speedBased()}.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param Quaternion|null $from The world rotation to start from. Null starts from the rotation the Transform has when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     * @throws LogicException When the Transform is not part of the running scene.
+     */
+    public static function rotateToQuaternion(
+        Transform $transform,
+        Quaternion $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        ?Quaternion $from = null,
+    ): TweenHandle {
+        return self::play(self::transformTarget($transform, 'worldRotation'), self::quaternion($to), $duration, $options, self::quaternion($from));
+    }
+
+    /**
+     * Turns a Transform to a rotation relative to its parent, along the shortest arc.
+     *
+     * It works like {@see Tween::rotateToQuaternion()}, with the rotation
+     * measured against the parent, so the object keeps turning with its parent.
+     *
+     * @param Transform $transform The Transform to turn, usually `$this->transform`.
+     * @param Quaternion $to The local end rotation, or the turn to add when the options are relative.
+     * @param float $duration Length of the tween in seconds, or degrees per second with {@see TweenOptions::speedBased()}.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param Quaternion|null $from The local rotation to start from. Null starts from the rotation the Transform has when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     * @throws LogicException When the Transform is not part of the running scene.
+     */
+    public static function rotateLocalToQuaternion(
+        Transform $transform,
+        Quaternion $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        ?Quaternion $from = null,
+    ): TweenHandle {
+        return self::play(self::transformTarget($transform, 'localRotation'), self::quaternion($to), $duration, $options, self::quaternion($from));
+    }
+
+    /**
+     * Turns a Transform smoothly until it faces a point in the world.
+     *
+     * The object ends facing the point the way {@see Transform::lookAt()}
+     * turns it, with no roll. The end rotation is worked out when the tween
+     * starts, so a point that moves later is not followed: start a new tween
+     * with {@see TweenOptions::replace()} to follow a moving target.
+     *
+     * ```php
+     * // Swing the turret round to the player over half a second.
+     * Tween::lookAtTo(
+     *     $this->turret,
+     *     $this->player->position,
+     *     0.5,
+     *     TweenOptions::make()->ease(EasingFunction::EaseInOutQuad)->replace(),
+     * );
+     * ```
+     *
+     * An object that sits on the point keeps its rotation. A look-at tween
+     * cannot be relative; {@see TweenOptions::relative()} stops it from starting.
+     *
+     * @param Transform $transform The Transform to turn.
+     * @param Vector3 $worldPoint The point in the world to face.
+     * @param float $duration Length of the tween in seconds, or degrees per second with {@see TweenOptions::speedBased()}.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param Quaternion|null $from The world rotation to start from. Null starts from the rotation the Transform has when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     * @throws LogicException When the Transform is not part of the running scene.
+     */
+    public static function lookAtTo(
+        Transform $transform,
+        Vector3 $worldPoint,
+        float $duration,
+        ?TweenOptions $options = null,
+        ?Quaternion $from = null,
+    ): TweenHandle {
+        return self::play(
+            self::transformTarget($transform, 'worldRotation'),
+            self::vector3($worldPoint),
+            $duration,
+            $options,
+            self::quaternion($from),
+            ['lookAt' => true],
+        );
     }
 
     /**
@@ -1151,6 +1260,354 @@ final class Tween
     }
 
     /**
+     * Bends an AudioSource's pitch, for example to slow music down on a game over or rev an engine sound.
+     *
+     * Pitch is a speed multiplier: 1 plays the clip as recorded, 0.5 an octave
+     * lower and at half speed, 2 an octave higher at double speed. Pitch never
+     * goes below 0.01.
+     *
+     * ```php
+     * // Wind the music down as the game ends.
+     * Tween::audioPitchTo($this->music, 0.3, 1.5, TweenOptions::make()->unscaled()->ease(EasingFunction::EaseInQuad));
+     * ```
+     *
+     * @param AudioSource $source The AudioSource to bend.
+     * @param float $to The end pitch.
+     * @param float $duration Length of the tween in seconds. With 0 or less, the pitch jumps to the end on the next frame.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param float|null $from The pitch to start from. Null starts from the source's pitch when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     */
+    public static function audioPitchTo(
+        AudioSource $source,
+        float $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        ?float $from = null,
+    ): TweenHandle {
+        return self::play(['type' => 'audioSourcePitch', 'id' => $source->getInstanceId()], [$to], $duration, $options, self::number($from));
+    }
+
+    /**
+     * Eases the game's time scale, for example into slow motion on a finishing blow and back out.
+     *
+     * It changes the same value as {@see \Lenga\Engine\Core\Time::setTimeScale()}:
+     * 1 is normal speed, 0.2 slow motion and 0 freezes scaled time. The tween
+     * always runs in real time, so it keeps moving while it slows the game down.
+     *
+     * ```php
+     * // Drop into slow motion, hold it, then return to normal speed.
+     * Tween::sequence()
+     *     ->then(Tween::timeScaleTo(0.2, 0.1))
+     *     ->wait(0.6)
+     *     ->then(Tween::timeScaleTo(1.0, 0.3, TweenOptions::make()->ease(EasingFunction::EaseInQuad)))
+     *     ->play(TweenOptions::make()->unscaled());
+     * ```
+     *
+     * Inside a sequence, the sequence's clock decides: play the sequence with
+     * {@see TweenOptions::unscaled()} so slowing the game does not slow the sequence.
+     *
+     * @param float $to The end time scale. Values below 0 are treated as 0.
+     * @param float $duration Length of the tween in real seconds. With 0 or less, the time scale jumps to the end on the next frame.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param float|null $from The time scale to start from. Null starts from the time scale when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     */
+    public static function timeScaleTo(
+        float $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        ?float $from = null,
+    ): TweenHandle {
+        return self::play(['type' => 'timeScale'], [$to], $duration, $options, self::number($from));
+    }
+
+    /**
+     * Fades a light's brightness, for a flickering torch, a muzzle flash or a room that lights up.
+     *
+     * ```php
+     * // Flash the muzzle light and let it die away.
+     * Tween::lightIntensityTo($this->muzzleLight, 0.0, 0.15, from: 4.0);
+     * ```
+     *
+     * @param PointLight|DirectionalLight|PointLight2D|GlobalLight2D|SpriteLight2D $light The light to change.
+     * @param float $to The end intensity. Values below 0 are treated as 0.
+     * @param float $duration Length of the tween in seconds. With 0 or less, the intensity jumps to the end on the next frame.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param float|null $from The intensity to start from. Null starts from the light's intensity when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     */
+    public static function lightIntensityTo(
+        PointLight|DirectionalLight|PointLight2D|GlobalLight2D|SpriteLight2D $light,
+        float $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        ?float $from = null,
+    ): TweenHandle {
+        return self::play(self::lightTarget($light, 'intensity'), [$to], $duration, $options, self::number($from));
+    }
+
+    /**
+     * Blends a light's colour, for an alarm that turns the room red or a sky that warms at sunset.
+     *
+     * @param PointLight|DirectionalLight|PointLight2D|GlobalLight2D|SpriteLight2D $light The light to change.
+     * @param Color|array{r?: int|float, g?: int|float, b?: int|float, a?: int|float, 0?: int|float, 1?: int|float, 2?: int|float, 3?: int|float} $to The end color, as a {@see Color} or an array of 0 to 255 channels. Missing array channels are 255.
+     * @param float $duration Length of the tween in seconds. With 0 or less, the color jumps to the end on the next frame.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param Color|array{r?: int|float, g?: int|float, b?: int|float, a?: int|float, 0?: int|float, 1?: int|float, 2?: int|float, 3?: int|float}|null $from The color to start from. Null starts from the light's color when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     */
+    public static function lightColorTo(
+        PointLight|DirectionalLight|PointLight2D|GlobalLight2D|SpriteLight2D $light,
+        Color|array $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        Color|array|null $from = null,
+    ): TweenHandle {
+        return self::play(
+            self::lightTarget($light, 'color'),
+            self::colorChannels($to),
+            $duration,
+            $options,
+            $from !== null ? self::colorChannels($from) : null,
+        );
+    }
+
+    /**
+     * Grows or shrinks how far a 3D point light reaches, in world units.
+     *
+     * @param PointLight $light The light to change.
+     * @param float $to The end range. Values below 0.001 are treated as 0.001.
+     * @param float $duration Length of the tween in seconds. With 0 or less, the range jumps to the end on the next frame.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param float|null $from The range to start from. Null starts from the light's range when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     */
+    public static function lightRangeTo(
+        PointLight $light,
+        float $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        ?float $from = null,
+    ): TweenHandle {
+        return self::play(self::lightTarget($light, 'range'), [$to], $duration, $options, self::number($from));
+    }
+
+    /**
+     * Grows or shrinks the circle a 2D point light fills, in world units.
+     *
+     * ```php
+     * // Let the lantern's glow breathe in and out.
+     * Tween::lightRadiusTo($this->lantern, 6.0, 1.2, TweenOptions::make()->ease(EasingFunction::EaseInOutSine)->loop(-1, LoopMode::PingPong));
+     * ```
+     *
+     * @param PointLight2D $light The light to change.
+     * @param float $to The end radius. Values below 0.001 are treated as 0.001.
+     * @param float $duration Length of the tween in seconds. With 0 or less, the radius jumps to the end on the next frame.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param float|null $from The radius to start from. Null starts from the light's radius when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     */
+    public static function lightRadiusTo(
+        PointLight2D $light,
+        float $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        ?float $from = null,
+    ): TweenHandle {
+        return self::play(self::lightTarget($light, 'radius'), [$to], $duration, $options, self::number($from));
+    }
+
+    /**
+     * Zooms a perspective camera by changing its vertical field of view in degrees.
+     *
+     * A smaller field of view zooms in. Use it for a sniper scope, a sprint
+     * effect that widens the view, or a dramatic push-in.
+     *
+     * @param Camera $camera The camera to zoom.
+     * @param float $to The end field of view in degrees. Values below 1 are treated as 1 and values above 179 as 179.
+     * @param float $duration Length of the tween in seconds. With 0 or less, the view jumps to the end on the next frame.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param float|null $from The field of view to start from. Null starts from the camera's field of view when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     */
+    public static function cameraFieldOfViewTo(
+        Camera $camera,
+        float $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        ?float $from = null,
+    ): TweenHandle {
+        return self::play(['type' => 'camera', 'id' => $camera->getInstanceId(), 'property' => 'fieldOfView'], [$to], $duration, $options, self::number($from));
+    }
+
+    /**
+     * Zooms an orthographic camera, such as a 2D camera, by changing how much of the world it shows.
+     *
+     * The size is half the height of the view in world units, so a smaller
+     * size zooms in.
+     *
+     * ```php
+     * // Zoom in on the boss as it appears.
+     * Tween::cameraOrthographicSizeTo($this->camera, 3.0, 0.8, TweenOptions::make()->ease(EasingFunction::EaseInOutCubic));
+     * ```
+     *
+     * @param Camera $camera The camera to zoom.
+     * @param float $to The end size. Values below 0.01 are treated as 0.01.
+     * @param float $duration Length of the tween in seconds. With 0 or less, the size jumps to the end on the next frame.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param float|null $from The size to start from. Null starts from the camera's size when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     */
+    public static function cameraOrthographicSizeTo(
+        Camera $camera,
+        float $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        ?float $from = null,
+    ): TweenHandle {
+        return self::play(['type' => 'camera', 'id' => $camera->getInstanceId(), 'property' => 'orthographicSize'], [$to], $duration, $options, self::number($from));
+    }
+
+    /**
+     * Blends the base colour of one material slot on a renderer, for a hit flash on a 3D model or a crystal that glows when charged.
+     *
+     * The change applies to this renderer only. Other objects that use the
+     * same material keep their colour, and the material asset is not changed.
+     *
+     * @param Renderer $renderer The renderer to tint, such as a MeshRenderer or ModelRenderer.
+     * @param Color|array{r?: int|float, g?: int|float, b?: int|float, a?: int|float, 0?: int|float, 1?: int|float, 2?: int|float, 3?: int|float} $to The end color, as a {@see Color} or an array of 0 to 255 channels. Missing array channels are 255.
+     * @param float $duration Length of the tween in seconds. With 0 or less, the color jumps to the end on the next frame.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param int $slot The material slot to tint, counted from 0, as listed under Materials in the Inspector.
+     * @param Color|array{r?: int|float, g?: int|float, b?: int|float, a?: int|float, 0?: int|float, 1?: int|float, 2?: int|float, 3?: int|float}|null $from The color to start from. Null starts from the slot's color when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     */
+    public static function materialColorTo(
+        Renderer $renderer,
+        Color|array $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        int $slot = 0,
+        Color|array|null $from = null,
+    ): TweenHandle {
+        return self::play(
+            ['type' => 'materialColor', 'id' => $renderer->getInstanceId(), 'slot' => $slot],
+            self::colorChannels($to),
+            $duration,
+            $options,
+            $from !== null ? self::colorChannels($from) : null,
+        );
+    }
+
+    /**
+     * Fades a post-processing layer in or out by changing its weight.
+     *
+     * Add the layer first with {@see \Lenga\Engine\Rendering\PostProcessing::setOverride()}. A weight
+     * of 1 shows the layer in full and 0 leaves the scene's own look.
+     *
+     * ```php
+     * // Flash a red damage vignette and fade it out.
+     * PostProcessing::setOverride('damage', $damageLook);
+     * Tween::postProcessingWeightTo('damage', 0.0, 0.4, from: 1.0);
+     * ```
+     *
+     * The tween changes the layer in the scene of the script that starts it,
+     * and stops if that script's GameObject is destroyed.
+     *
+     * @param string $key The key the layer was added with.
+     * @param float $to The end weight, from 0 to 1.
+     * @param float $duration Length of the tween in seconds. With 0 or less, the weight jumps to the end on the next frame.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param float|null $from The weight to start from. Null starts from the layer's weight when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     */
+    public static function postProcessingWeightTo(
+        string $key,
+        float $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        ?float $from = null,
+    ): TweenHandle {
+        return self::play(['type' => 'postProcessingWeight', 'key' => $key], [$to], $duration, $options, self::number($from));
+    }
+
+    /**
+     * Brightens or darkens the scene's skybox, for a day that turns to dusk or a flash of lightning.
+     *
+     * It changes the same value as {@see \Lenga\Engine\Rendering\Skybox::setExposure()}. 1 shows the
+     * skybox as authored and 0 makes it black. The change lasts until the
+     * scene ends or {@see \Lenga\Engine\Rendering\Skybox::clearExposure()} is called, and the scene
+     * file is not changed.
+     *
+     * The tween changes the skybox of the scene of the script that starts
+     * it, and stops if that script's GameObject is destroyed.
+     *
+     * @param float $to The end exposure. Values below 0 are treated as 0.
+     * @param float $duration Length of the tween in seconds. With 0 or less, the exposure jumps to the end on the next frame.
+     * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
+     * @param float|null $from The exposure to start from. Null starts from the skybox's exposure when the tween starts.
+     * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
+     */
+    public static function skyboxExposureTo(
+        float $to,
+        float $duration,
+        ?TweenOptions $options = null,
+        ?float $from = null,
+    ): TweenHandle {
+        return self::play(['type' => 'skyboxExposure'], [$to], $duration, $options, self::number($from));
+    }
+
+    /**
+     * Pauses every tween and sequence of a group.
+     *
+     * @param string $group The name given to {@see TweenOptions::group()}.
+     * @return int How many tweens paused.
+     */
+    public static function pauseGroup(string $group): int
+    {
+        return Bindings::tweenGroupControl($group, 'pause');
+    }
+
+    /**
+     * Resumes every paused tween and sequence of a group.
+     *
+     * @param string $group The name given to {@see TweenOptions::group()}.
+     * @return int How many tweens resumed.
+     */
+    public static function resumeGroup(string $group): int
+    {
+        return Bindings::tweenGroupControl($group, 'resume');
+    }
+
+    /**
+     * Stops every tween and sequence of a group where they are.
+     *
+     * The stopped tweens run their {@see TweenOptions::onKill()} callbacks.
+     *
+     * @param string $group The name given to {@see TweenOptions::group()}.
+     * @return int How many tweens stopped.
+     */
+    public static function cancelGroup(string $group): int
+    {
+        return Bindings::tweenGroupControl($group, 'cancel');
+    }
+
+    /**
+     * Moves every tween and sequence of a group to its end and completes it.
+     *
+     * The completed tweens run their {@see TweenOptions::onComplete()}
+     * callbacks. A tween that loops forever ends at the end of its current play.
+     *
+     * @param string $group The name given to {@see TweenOptions::group()}.
+     * @return int How many tweens completed.
+     */
+    public static function completeGroup(string $group): int
+    {
+        return Bindings::tweenGroupControl($group, 'complete');
+    }
+
+    /**
      * Starts building a sequence: tweens that play one after another or together, with pauses and calls between them.
      *
      * Add steps, then call {@see TweenSequence::play()}. A sequence that is
@@ -1174,21 +1631,26 @@ final class Tween
      * Stops every tween that changes a value of an object.
      *
      * For a Transform, that is its tweens on position, rotation and scale. For
-     * a UI element or its RectTransform, it is every tween on the element. The
+     * a UI element or its RectTransform, it is every tween on the element. For
+     * a light, camera or renderer, it is every tween on that component. The
      * stopped tweens run their {@see TweenOptions::onKill()} callbacks and leave
      * their values where they are. Tweens inside a sequence are stopped with
      * their sequence.
      *
-     * @param Transform|UIElement|RectTransform|SpriteRenderer|AudioSource $target The object whose tweens stop.
+     * @param Transform|UIElement|RectTransform|SpriteRenderer|AudioSource|PointLight|DirectionalLight|PointLight2D|GlobalLight2D|SpriteLight2D|Camera|Renderer $target The object whose tweens stop.
      * @return int How many tweens stopped.
      */
-    public static function cancelAll(Transform|UIElement|RectTransform|SpriteRenderer|AudioSource $target): int
-    {
+    public static function cancelAll(
+        Transform|UIElement|RectTransform|SpriteRenderer|AudioSource|PointLight|DirectionalLight|PointLight2D|GlobalLight2D|SpriteLight2D|Camera|Renderer $target,
+    ): int {
         $tweenTarget = match (true) {
             $target instanceof Transform => self::transformTarget($target, 'localPosition'),
             $target instanceof UIElement, $target instanceof RectTransform => self::rectTarget($target, 'anchoredPosition'),
             $target instanceof SpriteRenderer => ['type' => 'spriteColor', 'id' => $target->getInstanceId()],
-            default => ['type' => 'audioSourceVolume', 'id' => $target->getInstanceId()],
+            $target instanceof AudioSource => ['type' => 'audioSourceVolume', 'id' => $target->getInstanceId()],
+            $target instanceof Camera => ['type' => 'camera', 'id' => $target->getInstanceId(), 'property' => 'fieldOfView'],
+            $target instanceof Renderer => ['type' => 'materialColor', 'id' => $target->getInstanceId(), 'slot' => 0],
+            default => self::lightTarget($target, 'intensity'),
         };
 
         return Bindings::tweenCancelAll($tweenTarget);
@@ -1255,6 +1717,16 @@ final class Tween
     }
 
     /**
+     * @return array{type: string, id: int, property: string}
+     */
+    private static function lightTarget(
+        PointLight|DirectionalLight|PointLight2D|GlobalLight2D|SpriteLight2D $light,
+        string $property,
+    ): array {
+        return ['type' => 'light', 'id' => $light->getInstanceId(), 'property' => $property];
+    }
+
+    /**
      * @return array{type: string, dimensions: int}
      */
     private static function valueTarget(int $dimensions): array
@@ -1284,6 +1756,14 @@ final class Tween
     private static function vector3(?Vector3 $vector): ?array
     {
         return $vector !== null ? [$vector->x, $vector->y, $vector->z] : null;
+    }
+
+    /**
+     * @return ($rotation is null ? null : list<float>)
+     */
+    private static function quaternion(?Quaternion $rotation): ?array
+    {
+        return $rotation !== null ? [$rotation->x, $rotation->y, $rotation->z, $rotation->w] : null;
     }
 
     /**

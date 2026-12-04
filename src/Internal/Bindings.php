@@ -245,4 +245,15 @@ final class Bindings
     {
         return NativeEngine::call('tween_cancel_all', $target);
     }
+
+    /**
+     * Pauses, resumes, cancels or completes every tween of a group.
+     *
+     * @param string $action One of pause, resume, cancel or complete.
+     * @return int How many tweens the action changed.
+     */
+    public static function tweenGroupControl(string $group, string $action): int
+    {
+        return NativeEngine::call('tween_group_control', $group, $action);
+    }
 }

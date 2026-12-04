@@ -87,7 +87,7 @@ final class TweenDispatcher
     /**
      * The delay, easing, clock, loops and events the engine reads for these options.
      *
-     * @return array{delay: float, easing: string, unscaled: bool, loops: int, loopMode: string, events: int}
+     * @return array{delay: float, easing: string, unscaled: bool, loops: int, loopMode: string, events: int, group: string, speedBased: bool}
      */
     public static function playbackSettings(TweenOptions $options, ?Closure $setter = null): array
     {
@@ -98,6 +98,8 @@ final class TweenDispatcher
             'loops' => $options->loops,
             'loopMode' => $options->loopMode->value,
             'events' => self::eventMask($options, $setter),
+            'group' => $options->group,
+            'speedBased' => $options->speedBased,
         ];
     }
 

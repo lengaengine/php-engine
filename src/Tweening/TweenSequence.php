@@ -54,7 +54,7 @@ final class TweenSequence
      * Adds a tween that starts when every step added so far has ended.
      *
      * @param TweenHandle $tween A tween created this frame that has not joined a sequence.
-     * @throws LogicException When the tween cannot join: it already started, belongs to a sequence, loops forever, or the sequence is playing.
+     * @throws LogicException When the tween cannot join: it already started, belongs to a sequence, loops forever, is speed based, or the sequence is playing.
      */
     public function then(TweenHandle $tween): self
     {
@@ -65,7 +65,7 @@ final class TweenSequence
      * Adds a tween that starts together with the step added just before it.
      *
      * @param TweenHandle $tween A tween created this frame that has not joined a sequence.
-     * @throws LogicException When the tween cannot join: it already started, belongs to a sequence, loops forever, or the sequence is playing.
+     * @throws LogicException When the tween cannot join: it already started, belongs to a sequence, loops forever, is speed based, or the sequence is playing.
      */
     public function with(TweenHandle $tween): self
     {
@@ -115,15 +115,18 @@ final class TweenSequence
      * its callbacks. An easing curve changes how fast the timeline itself moves.
      *
      * @param TweenOptions|null $options Delay, easing, loops and callbacks for the whole sequence. Null uses {@see TweenOptions::make()}.
-     * @throws LogicException When the sequence is already playing.
+     * @throws LogicException When the sequence is already playing, or the options are speed based: a sequence has no distance to travel.
      */
     public function play(?TweenOptions $options = null): TweenHandle
     {
         if ($this->played) {
             throw new LogicException('A sequence plays once. Build a new sequence to play the steps again.');
         }
-        $this->played = true;
         $options ??= TweenOptions::make();
+        if ($options->speedBased) {
+            throw new LogicException('A sequence has no distance to travel, so it cannot be speed based.');
+        }
+        $this->played = true;
         $id = Bindings::tweenSequencePlay($this->id, TweenDispatcher::playbackSettings($options)) ? $this->id : 0;
         TweenDispatcher::register($id, $options);
 
@@ -142,7 +145,7 @@ final class TweenSequence
     {
         if ($this->played || !Bindings::tweenSequenceAppend($this->id, $tween->id, $join)) {
             throw new LogicException(
-                'A tween joins a sequence before it starts, joins one sequence once, and plays a set number of times; '
+                'A tween joins a sequence before it starts, joins one sequence once, plays a set number of times and is not speed based; '
                 . 'a sequence takes no more steps once it plays.',
             );
         }
