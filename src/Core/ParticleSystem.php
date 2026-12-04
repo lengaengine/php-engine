@@ -516,7 +516,15 @@ final class ParticleSystem extends Component
     /**
      * Starts the system emitting, or resumes it after {@see ParticleSystem::pause()}.
      *
-     * Does nothing while the component is disabled.
+     * On a stopped system, or a non-looping one whose duration has run out,
+     * `play()` starts a new cycle from the beginning: the start delay, rate
+     * emission and bursts all run again. Particles that are still alive keep
+     * going, so an effect such as a muzzle flash can be played on every shot
+     * while the smoke from earlier shots fades out. Calling `play()` on a
+     * system that is already playing changes nothing.
+     *
+     * Use {@see ParticleSystem::restart()} to remove the living particles as
+     * well. Does nothing while the component is disabled.
      */
     public function play(): void
     {
@@ -562,7 +570,8 @@ final class ParticleSystem extends Component
      * Stops emitting new particles.
      *
      * Living particles finish their lifetime unless `$clear` is `true`. Once
-     * the last one dies, {@see ParticleSystem::$stopAction} runs.
+     * the last one dies, {@see ParticleSystem::$stopAction} runs. A later
+     * {@see ParticleSystem::play()} starts a new cycle from the beginning.
      *
      * @param bool $clear Whether to remove living particles immediately.
      */

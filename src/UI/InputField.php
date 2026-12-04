@@ -258,6 +258,21 @@ final class InputField extends UIElement
     }
 
     /**
+     * Whether the field draws a white ring around itself while the keyboard or a gamepad has it selected.
+     *
+     * Turn it off when the field's own art shows the selection. Defaults to `true`.
+     */
+    public bool $showFocusRing {
+        get {
+            return (bool) ($this->getState()['showFocusRing'] ?? true);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_input_field_set_show_focus_ring', $this->getId(), $value);
+        }
+    }
+
+    /**
      * Whether the pointer is over the field. Read-only.
      */
     public bool $hovered {
@@ -298,6 +313,22 @@ final class InputField extends UIElement
 
         set(string $value) {
             NativeEngine::call('ui_input_field_set_font_path', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * Extra space between the letters of the text and placeholder, as a fraction of the font size (em).
+     *
+     * `0.04` adds 4% of the font size after each letter but the last of a line. Negative values draw letters closer.
+     * Defaults to `0.0`.
+     */
+    public float $letterSpacing {
+        get {
+            return (float) ($this->getState()['letterSpacing'] ?? 0.0);
+        }
+
+        set(float $value) {
+            NativeEngine::call('ui_input_field_set_letter_spacing', $this->getId(), $value);
         }
     }
 

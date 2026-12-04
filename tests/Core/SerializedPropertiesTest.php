@@ -8,7 +8,17 @@ use Lenga\Engine\Attributes\HideInInspector;
 use Lenga\Engine\Attributes\NonSerialized;
 use Lenga\Engine\Attributes\Range;
 use Lenga\Engine\Attributes\SerializeField;
+use Lenga\Engine\Attributes\SerializeReference;
+use Lenga\Engine\Audio\AudioClip;
+use Lenga\Engine\Audio\AudioMixer;
 use Lenga\Engine\Core\Behaviour;
+use Lenga\Engine\Core\Color;
+use Lenga\Engine\Core\GameObject;
+use Lenga\Engine\Core\Transform;
+use Lenga\Engine\Core\Vector3;
+use Lenga\Engine\Interfaces\RendererInterface;
+use Lenga\Engine\UI\Canvas;
+use Lenga\Engine\UI\Text;
 use Lenga\Engine\Internal\ScriptDescriptions;
 use Lenga\Engine\Internal\SerializedProperties;
 use PHPUnit\Framework\TestCase;
@@ -97,6 +107,76 @@ final class UnsupportedSceneDefaults
     public SavedRuleText $text = SavedRuleText::Binary;
 
     public ?string $validNull = null;
+}
+
+interface SavedRuleStrategy
+{
+}
+
+final class SavedRuleSingleShot implements SavedRuleStrategy
+{
+    public int $rounds = 1;
+}
+
+final class SavedRuleTarget extends Behaviour
+{
+}
+
+/** Properties of each type a scene can hold, and of types it can't. */
+final class SavedRuleTypes extends Behaviour
+{
+    public $untyped = 1;
+
+    public mixed $anything = null;
+
+    public iterable $steps = [];
+
+    public int|string $code = 0;
+
+    public Vector3 $offset;
+
+    public Color $tint;
+
+    public ?AudioClip $clip = null;
+
+    public ?AudioMixer $mixer = null;
+
+    public ?GameObject $target = null;
+
+    public ?Transform $pivot = null;
+
+    public ?SavedRuleTarget $follow = null;
+
+    public ?RendererInterface $renderer = null;
+
+    public ?Canvas $hud = null;
+
+    public ?Text $label = null;
+
+    public SavedRuleMood $mood = SavedRuleMood::Calm;
+
+    #[SerializeReference]
+    public ?SavedRuleStrategy $savedStrategy = null;
+
+    #[SerializeReference]
+    public ?SavedRuleSingleShot $savedShot = null;
+
+    /** Set by code: an interface without #[SerializeReference]. */
+    #[HideInInspector]
+    public SavedRuleStrategy $strategy {
+        get => $this->strategy;
+        set => $this->strategy = $value;
+    }
+
+    public ?SavedRuleSingleShot $plainObject = null;
+
+    public ?object $anyObject = null;
+
+    public int|SavedRuleSingleShot $mixedUnion = 0;
+
+    public ?\Countable $countable = null;
+
+    public (\Countable&\Iterator)|null $both = null;
 }
 
 /**
@@ -283,6 +363,39 @@ final class SerializedPropertiesTest extends TestCase
         self::assertSame('it is not public and has no #[SerializeField]',
             SerializedProperties::whyNotSaved($reflection->getProperty('unmarked')));
         self::assertNull(SerializedProperties::whyNotSaved($reflection->getProperty('score')));
+    }
+
+    public function testASceneSavesOnlyPropertiesOfATypeItCanHold(): void
+    {
+        $described = SerializedProperties::describe(SavedRuleTypes::class);
+
+        self::assertSame([
+            'untyped', 'anything', 'steps', 'code', 'offset', 'tint', 'clip', 'mixer', 'target', 'pivot',
+            'follow', 'renderer', 'hud', 'label', 'mood', 'savedStrategy', 'savedShot',
+        ], array_column($described['properties'], 'name'));
+
+        $unsaved = array_column($described['unsaved'], 'reason', 'name');
+        self::assertSame(
+            'its type, ' . SavedRuleStrategy::class . ', is not one a scene can hold '
+            . '(an object it saves needs #[SerializeReference])',
+            $unsaved['strategy'],
+        );
+        foreach (['plainObject', 'anyObject', 'mixedUnion', 'countable', 'both'] as $name) {
+            self::assertArrayHasKey($name, $unsaved);
+            self::assertStringStartsWith('its type, ', $unsaved[$name]);
+        }
+    }
+
+    public function testHideInInspectorDoesNotDecideWhetherATypeIsSaved(): void
+    {
+        $reflection = new \ReflectionClass(SavedRuleTypes::class);
+
+        self::assertNotNull(SerializedProperties::whyNotSaved($reflection->getProperty('strategy')));
+        self::assertNotNull(SerializedProperties::whyNotSaved($reflection->getProperty('plainObject')));
+        self::assertNull(SerializedProperties::whyNotSaved($reflection->getProperty('savedStrategy')));
+        self::assertNull(SerializedProperties::whyNotSaved(
+            new \ReflectionClass(SavedRuleBehaviour::class)->getProperty('lockId'),
+        ));
     }
 
     /**

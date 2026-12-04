@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace {
     require_once __DIR__ . '/NativeUiTestDoubles.php';
 
-    lenga_ui_test_declare_setters('button', ['disabled_text_color', 'disabled_outline_color']);
+    lenga_ui_test_declare_setters('button', ['disabled_text_color', 'disabled_outline_color', 'show_focus_ring', 'letter_spacing']);
 }
 
 namespace Lenga\Engine\Tests\UI {
@@ -65,6 +65,32 @@ namespace Lenga\Engine\Tests\UI {
                 ],
                 $GLOBALS['lenga_ui_test_state']['calls'],
             );
+        }
+
+        public function testFocusRingIsShownByDefault(): void
+        {
+            self::assertTrue($this->makeButton()->showFocusRing);
+            self::assertFalse($this->makeButton(['showFocusRing' => false])->showFocusRing);
+        }
+
+        public function testTurningTheFocusRingOffSendsItToTheEngine(): void
+        {
+            $this->makeButton()->showFocusRing = false;
+
+            self::assertSame([['show_focus_ring', 9, false]], $GLOBALS['lenga_ui_test_state']['calls']);
+        }
+
+        public function testLetterSpacingDefaultsToZero(): void
+        {
+            self::assertSame(0.0, $this->makeButton()->letterSpacing);
+            self::assertSame(0.04, $this->makeButton(['letterSpacing' => 0.04])->letterSpacing);
+        }
+
+        public function testSettingLetterSpacingSendsItToTheEngine(): void
+        {
+            $this->makeButton()->letterSpacing = 0.04;
+
+            self::assertSame([['letter_spacing', 9, 0.04]], $GLOBALS['lenga_ui_test_state']['calls']);
         }
     }
 }

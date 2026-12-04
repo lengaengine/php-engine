@@ -21,7 +21,7 @@ namespace {
     lenga_ui_test_declare_setters('toggle', [
         'text', 'font_size', 'font_path', 'is_on', 'interactable', 'text_color', 'background_color',
         'background_image', 'background_size', 'checkmark_color', 'checkmark_image', 'checkmark_size',
-        'disabled_color', 'disabled_image', 'disabled_text_color', 'disabled_checkmark_color',
+        'disabled_color', 'disabled_image', 'disabled_text_color', 'disabled_checkmark_color', 'letter_spacing',
     ]);
 }
 
@@ -111,6 +111,19 @@ namespace Lenga\Engine\Tests\UI {
                 ],
                 $GLOBALS['lenga_ui_test_state']['calls'],
             );
+        }
+
+        public function testLetterSpacingDefaultsToZero(): void
+        {
+            self::assertSame(0.0, $this->makeToggle()->letterSpacing);
+            self::assertSame(0.04, $this->makeToggle(['letterSpacing' => 0.04])->letterSpacing);
+        }
+
+        public function testSettingLetterSpacingSendsItToTheEngine(): void
+        {
+            $this->makeToggle()->letterSpacing = 0.04;
+
+            self::assertSame([['letter_spacing', 11, 0.04]], $GLOBALS['lenga_ui_test_state']['calls']);
         }
     }
 }

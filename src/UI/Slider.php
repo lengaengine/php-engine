@@ -46,6 +46,21 @@ final class Slider extends UIElement
         }
     }
 
+    /**
+     * Whether the slider draws a white ring around itself while the keyboard or a gamepad has it selected.
+     *
+     * Turn it off when the slider's own art shows the selection. Defaults to `true`.
+     */
+    public bool $showFocusRing {
+        get {
+            return (bool) ($this->getState()['showFocusRing'] ?? true);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_slider_set_show_focus_ring', $this->getId(), $value);
+        }
+    }
+
     /** Whether the pointer is over the slider. Defaults to `false`. */
     public bool $hovered {
         get {

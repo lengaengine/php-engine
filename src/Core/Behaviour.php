@@ -26,6 +26,7 @@ use ReflectionType;
 use ReflectionUnionType;
 use RuntimeException;
 use Throwable;
+use function array_key_exists;
 use function class_exists;
 use function debug_backtrace;
 use function enum_exists;
@@ -761,13 +762,36 @@ abstract class Behaviour implements ComponentInterface
     {
         $reflection = new ReflectionObject($target);
         $className = $reflection->getName();
+        // The properties given a value saved under one of their former
+        // names: the first such value is used, and a later one is ignored.
+        $setFromFormerName = [];
 
         foreach ($properties as $name => $value) {
             if (!is_string($name) || $name === '' || SerializedProperties::isReservedName($name)) {
                 continue;
             }
 
-            if (!$reflection->hasProperty($name)) {
+            $property = $reflection->hasProperty($name) ? $reflection->getProperty($name) : null;
+            $notSaved = $property !== null ? SerializedProperties::whyNotSaved($property) : null;
+            if ($property !== null && $notSaved === null) {
+                $this->applySerializedPropertyValue($target, $className, $property, $value);
+                continue;
+            }
+
+            // A value saved under a name the property had before
+            // #[FormerlySerializedAs] renamed it. The value under the
+            // current name wins when the scene holds both.
+            $renamed = SerializedProperties::propertyForFormerName($reflection, $name);
+            if ($renamed !== null) {
+                $currentName = $renamed->getName();
+                if (!array_key_exists($currentName, $properties) && !isset($setFromFormerName[$currentName])) {
+                    $setFromFormerName[$currentName] = true;
+                    $this->applySerializedPropertyValue($target, $className, $renamed, $value);
+                }
+                continue;
+            }
+
+            if ($property === null) {
                 self::reportSavedValueProblem(
                     'warn',
                     "{$className}: the scene saves a value for \"{$name}\", which the script doesn't declare. "
@@ -776,28 +800,11 @@ abstract class Behaviour implements ComponentInterface
                 continue;
             }
 
-            $property = $reflection->getProperty($name);
-            $notSaved = SerializedProperties::whyNotSaved($property);
-            if ($notSaved !== null) {
-                self::reportSavedValueProblem(
-                    'warn',
-                    "{$className}: the scene saves a value for \"{$name}\", which a scene doesn't hold because "
-                    . "{$notSaved}. The value is not used. Remove the component's saved value.",
-                );
-                continue;
-            }
-
-            $resolvedValue = $this->resolveSerializedPropertyValue($property, $value);
-
-            try {
-                $property->setValue($target, $resolvedValue);
-            } catch (Throwable $exception) {
-                self::reportSavedValueProblem(
-                    'error',
-                    "{$className}: the scene's value for \"{$name}\" doesn't fit the property's type, so the "
-                    . 'property keeps its own value. Set it again in the Inspector. (' . $exception->getMessage() . ')',
-                );
-            }
+            self::reportSavedValueProblem(
+                'warn',
+                "{$className}: the scene saves a value for \"{$name}\", which a scene doesn't hold because "
+                . "{$notSaved}. The value is not used. Remove the component's saved value.",
+            );
         }
 
         foreach ($reflection->getProperties() as $property) {
@@ -834,6 +841,29 @@ abstract class Behaviour implements ComponentInterface
             } catch (Throwable) {
                 // Leave the property untouched if the reference cannot be initialized.
             }
+        }
+    }
+
+    /**
+     * Sets a saved property to the value a scene holds for it, or reports
+     * that the value doesn't fit the property's type.
+     */
+    private function applySerializedPropertyValue(
+        object $target,
+        string $className,
+        ReflectionProperty $property,
+        mixed $value,
+    ): void {
+        $resolvedValue = $this->resolveSerializedPropertyValue($property, $value);
+
+        try {
+            $property->setValue($target, $resolvedValue);
+        } catch (Throwable $exception) {
+            self::reportSavedValueProblem(
+                'error',
+                "{$className}: the scene's value for \"{$property->getName()}\" doesn't fit the property's type, so "
+                . 'the property keeps its own value. Set it again in the Inspector. (' . $exception->getMessage() . ')',
+            );
         }
     }
 

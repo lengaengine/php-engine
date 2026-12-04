@@ -80,6 +80,22 @@ final class Button extends UIElement
     }
 
     /**
+     * Extra space between the letters of the label, as a fraction of the font size (em).
+     *
+     * `0.04` adds 4% of the font size after each letter but the last of a line. Negative values draw letters closer.
+     * Defaults to `0.0`.
+     */
+    public float $letterSpacing {
+        get {
+            return (float) ($this->getState()['letterSpacing'] ?? 0.0);
+        }
+
+        set(float $value) {
+            NativeEngine::call('ui_button_set_letter_spacing', $this->getId(), $value);
+        }
+    }
+
+    /**
      * Whether the button can receive pointer input.
      *
      * A button that is not interactable shows {@see Button::$disabledColor} and its disabled image, and draws its text in
@@ -92,6 +108,21 @@ final class Button extends UIElement
 
         set(bool $value) {
             NativeEngine::call('ui_button_set_interactable', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * Whether the button draws a white ring around itself while the keyboard or a gamepad has it selected.
+     *
+     * Turn it off when the button's own art shows the selection. Defaults to `true`.
+     */
+    public bool $showFocusRing {
+        get {
+            return (bool) ($this->getState()['showFocusRing'] ?? true);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_button_set_show_focus_ring', $this->getId(), $value);
         }
     }
 

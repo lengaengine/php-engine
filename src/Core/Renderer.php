@@ -144,13 +144,14 @@ abstract class Renderer extends Component implements RendererInterface
     /**
      * Replaces the renderer's first material with a plain material of the given colour.
      *
-     * @deprecated Assign `$renderer->material = Material::fromColor(...)` instead.
+     * @deprecated Since 0.9.0, removed in 0.11.0. Assign `$renderer->material = Material::fromColor(...)` instead.
      *
      * @param Color|array|int $red A Color, an array of channels, or the red channel from 0 to 255.
      * @param int|null $green The green channel from 0 to 255, when `$red` is a number.
      * @param int|null $blue The blue channel from 0 to 255, when `$red` is a number.
      * @param int $alpha The alpha channel from 0 to 255, when `$red` is a number.
      */
+    #[\Deprecated(message: "assign \$renderer->material = Material::fromColor(...) instead; setColor() is removed in Lenga 0.11.0", since: "0.9.0")]
     public function setColor(Color|array|int $red, ?int $green = null, ?int $blue = null, int $alpha = 255): void
     {
         $color = ColorBridge::toNative($red, $green, $blue, $alpha);

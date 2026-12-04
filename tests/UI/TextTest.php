@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace {
     require_once __DIR__ . '/NativeUiTestDoubles.php';
 
-    lenga_ui_test_declare_setters('text', ['overflow', 'alignment', 'bold', 'italic', 'underline', 'letter_case']);
+    lenga_ui_test_declare_setters('text', ['overflow', 'alignment', 'bold', 'italic', 'underline', 'letter_case', 'letter_spacing']);
 
     /**
      * @return array{x: float, y: float}|false
@@ -182,6 +182,19 @@ namespace Lenga\Engine\Tests\UI {
 
             self::assertSame(0.0, $size->x);
             self::assertSame(0.0, $size->y);
+        }
+
+        public function testLetterSpacingDefaultsToZero(): void
+        {
+            self::assertSame(0.0, $this->makeText()->letterSpacing);
+            self::assertSame(0.04, $this->makeText(['letterSpacing' => 0.04])->letterSpacing);
+        }
+
+        public function testSettingLetterSpacingSendsItToTheEngine(): void
+        {
+            $this->makeText()->letterSpacing = 0.04;
+
+            self::assertSame([['letter_spacing', 12, 0.04]], $GLOBALS['lenga_ui_test_state']['calls']);
         }
     }
 }
