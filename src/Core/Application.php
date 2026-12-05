@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Lenga\Engine\Core;
 
-use Lenga\Engine\Exceptions\LengaRuntimeUnavailableException;
-
 /**
- * Reads information about the running game and controls quitting and pausing.
+ * Controls the running game as a whole: quitting and pausing.
  *
  * Use {@see Application::pause()} for pause menus. It stops gameplay time:
  * {@see Time::deltaTime()} becomes zero, `fixedUpdate()` and physics stop,
@@ -25,24 +23,6 @@ final class Application
     private function __construct()
     {
         // static-only utility class
-    }
-
-    /**
-     * Returns the game's Version from Project Settings as it was when this run started.
-     *
-     * Use it in menus and diagnostics to identify the game build. It is the
-     * game's version, separate from the version of Lenga itself.
-     *
-     * @throws LengaRuntimeUnavailableException When no game is running.
-     */
-    public static function getVersion(): string
-    {
-        $version = NativeEngine::call('engine_get_project_version');
-        if ($version === null) {
-            throw new LengaRuntimeUnavailableException('No Lenga game is active. Read the game version while the game is running.');
-        }
-
-        return $version;
     }
 
     /**

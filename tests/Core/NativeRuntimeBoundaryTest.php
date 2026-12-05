@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Lenga\Engine\Tests\Core;
 
-use Lenga\Engine\Core\Application;
 use Lenga\Engine\Core\NativeEngine;
 use Lenga\Engine\Exceptions\LengaRuntimeUnavailableException;
 use Lenga\Engine\SceneManagement\Scene;
@@ -37,13 +36,5 @@ final class NativeRuntimeBoundaryTest extends TestCase
         $this->expectExceptionMessage('Lenga native runtime');
 
         Scene::getActive();
-    }
-
-    public function testGameVersionRequiresTheRuntime(): void
-    {
-        $this->expectException(LengaRuntimeUnavailableException::class);
-        $this->expectExceptionMessage('engine_get_project_version');
-
-        Application::getVersion();
     }
 }
