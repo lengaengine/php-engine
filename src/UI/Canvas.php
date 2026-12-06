@@ -126,7 +126,8 @@ final class Canvas
      *
      * Used when {@see Canvas::$scaleMode} is {@see CanvasScaleMode::ScaleWithScreenSize}.
      * Element positions and sizes use this resolution. On a different screen
-     * size the canvas scales the layout uniformly and centers it. Defaults to `(1280, 720)`.
+     * size the canvas scales the layout uniformly and centers it. Each axis is at least `1`;
+     * an axis set to `INF` or `NAN` keeps its value. Defaults to `(1280, 720)`.
      */
     public Vector2 $referenceResolution {
         get {
@@ -147,7 +148,7 @@ final class Canvas
      * Whether the canvas scales to match the screen width (0), the screen height (1), or a blend of both.
      *
      * Used when {@see Canvas::$scaleMode} is {@see CanvasScaleMode::ScaleWithScreenSize}.
-     * Values are clamped to 0 to 1. Defaults to `0.0`.
+     * Values are clamped to 0 to 1, and `INF` or `NAN` keeps the value. Defaults to `0.0`.
      */
     public float $matchWidthOrHeight {
         get {
@@ -160,10 +161,11 @@ final class Canvas
     }
 
     /**
-     * How many screen pixels one layout unit covers. Use `2.0` to draw every element at twice its size.
+     * How large one layout unit is on screen, measured like the game window's size. On a high-density
+     * screen each of those units spans several pixels. Use `2.0` to draw every element at twice its size.
      *
      * Used when {@see Canvas::$scaleMode} is {@see CanvasScaleMode::ConstantPixelSize}.
-     * Values below `0.01` are read as `0.01`. Defaults to `1.0`.
+     * Values below `0.01` are read as `0.01`, and `INF` or `NAN` keeps the value. Defaults to `1.0`.
      */
     public float $scaleFactor {
         get {
