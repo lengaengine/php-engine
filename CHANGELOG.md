@@ -57,9 +57,9 @@ All notable changes to `lenga/engine` will be documented in this file.
 - `InputFieldContentType` in `Lenga\Engine\Enumerations`: `Standard`, `IntegerNumber`, `DecimalNumber`, `Alphanumeric`, `Name`, `EmailAddress`, `Password` and `Pin`. Each decides which characters a field accepts and which keyboard phones show; Password and Pin show the mask character.
 - `UIElement::dispatchNativeEvent()` and `UIElement::releaseNativeElements()` (internal), which the engine calls to deliver UI events to scripts and to let go of destroyed elements.
 
-### Deprecated
+### Removed
 
-- `Renderer::setColor()` remains available and emits a PHP deprecation notice. Assign `$renderer->material = Material::fromColor(...)` instead.
+- Removed `Renderer::setColor()`. To assign a plain colour to a renderer, use `$renderer->material = Material::fromColor(Color::fromRGBA(255, 90, 90))`.
 
 ## 0.9.1 - 2026-08-07
 
