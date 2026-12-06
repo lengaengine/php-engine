@@ -231,7 +231,7 @@ final class DirectionalLight extends Component
      * used: the bias is measured in shadow-map texels, so an older depth
      * offset doesn't carry over.
      *
-     * @deprecated Removed in 0.12.0. Use {@see DirectionalLight::$shadowDepthBias} and {@see DirectionalLight::$shadowNormalBias}.
+     * @deprecated Removed in 0.13.0. Use {@see DirectionalLight::$shadowDepthBias} and {@see DirectionalLight::$shadowNormalBias}.
      */
     public float $shadowBias {
         get {
@@ -246,7 +246,7 @@ final class DirectionalLight extends Component
      * Reads {@see DirectionalLight::$shadowDistance}, which sets the area the
      * shadow covers. A value set here is not used.
      *
-     * @deprecated Removed in 0.12.0. Use {@see DirectionalLight::$shadowDistance}.
+     * @deprecated Removed in 0.13.0. Use {@see DirectionalLight::$shadowDistance}.
      */
     public float $shadowProjectionSize {
         get {
