@@ -28,6 +28,7 @@ All notable changes to `lenga/engine` will be documented in this file.
 
 ### Added
 
+- `Application::getVersion()` returns the game's Version from Project Settings as it was when the game started. Use it in menus or diagnostics to identify the running game build.
 - `Random::colorHsv()` returns a random color from hue, saturation, brightness and opacity ranges. Use `Random::colorHsv(saturationMin: 80.0, valueMin: 70.0)` for a vivid opaque color, or `Color::fromHsv()` to choose the values directly.
 - `Component::$transform`, the Transform of the component's GameObject, as `Behaviour::$transform` already has. Built-in components such as renderers and colliders no longer need `$component->gameObject->transform`.
 - `#[FormerlySerializedAs('oldName')]` (also written `#[FormerlySerializedAsAttribute('oldName')]`) keeps the values scenes and prefabs saved for a property after you rename it. Write the property's old name in the attribute, and the value saved under it loads into the renamed property. Repeat the attribute for more than one old name. When a scene holds values under both names, the value under the current name is used. The editor saves the value under the new name the next time it saves the scene or prefab.
