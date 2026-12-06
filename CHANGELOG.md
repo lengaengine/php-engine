@@ -11,6 +11,7 @@ All notable changes to `lenga/engine` will be documented in this file.
 
 ### Changed
 
+- `DirectionalLight::$shadowBias` and `DirectionalLight::$shadowProjectionSize` are deprecated. `$shadowBias` reads `$shadowDepthBias` and `$shadowProjectionSize` reads `$shadowDistance`; values set on either are not used. Both are removed in 0.12.0. The bias is measured in shadow-map texels now, and the cascades cover the camera's view up to the Shadow Distance in place of a fixed shadow area.
 - A Behaviour whose scene or prefab holds a value under a name its class no longer saves takes that value into the property whose `#[FormerlySerializedAs]` names it, when one does. The game logs no warning for that value. A value under a name that is neither saved by the class nor a former name of a saved property is still logged as a warning and not used.
 - `InputField::$placeholderColor` defaults to a muted grey-blue, `Color::fromRGBA(132, 140, 154)`, instead of `Color::fromRGBA(148, 160, 178)`, so an empty field no longer looks filled in. A field whose placeholder colour is set, in a script or stored in its scene, keeps it.
 - Looking up a UI element returns the same object every time until the engine destroys the element: `Canvas::findElementByName()`, `Canvas::getRootElements()`, `UIElement::getChildren()`, `UIElement::findBySceneId()`, the `create*()` methods and serialized UI references all give the one object that stands for the element. Before, each lookup made a new object, so `===` between two lookups was false. Listeners added to an element's Signals stay with it however it is looked up.
@@ -28,6 +29,7 @@ All notable changes to `lenga/engine` will be documented in this file.
 
 ### Added
 
+- `DirectionalLight` shadows are drawn in cascades. `DirectionalLight::$shadowCascadeCount` takes a `ShadowCascadeCount` (`One`, `Two` or `Four`, in `Lenga\Engine\Enumerations`); `$shadowCascadeSplits` (four cascades), `$shadowCascade2Split` (two cascades) and `$shadowCascadeBlend` set where the cascades begin and how they blend. `$shadowDepthBias` and `$shadowNormalBias` set the shadow bias in shadow-map texels, and `$softShadows` softens shadow edges.
 - `Application::getVersion()` returns the game's Version from Project Settings as it was when the game started. Use it in menus or diagnostics to identify the running game build.
 - `Random::colorHsv()` returns a random color from hue, saturation, brightness and opacity ranges. Use `Random::colorHsv(saturationMin: 80.0, valueMin: 70.0)` for a vivid opaque color, or `Color::fromHsv()` to choose the values directly.
 - `Component::$transform`, the Transform of the component's GameObject, as `Behaviour::$transform` already has. Built-in components such as renderers and colliders no longer need `$component->gameObject->transform`.
