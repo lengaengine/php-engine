@@ -7,6 +7,7 @@ namespace Lenga\Engine\UI;
 use Lenga\Engine\Core\NativeEngine;
 use Lenga\Engine\Core\Vector2;
 use Lenga\Engine\Enumerations\CanvasRenderMode;
+use Lenga\Engine\Enumerations\CanvasScaleMode;
 use RuntimeException;
 
 /**
@@ -22,7 +23,8 @@ use RuntimeException;
  * $scoreLabel = $hud?->findTextByName('Score Label');
  * ```
  *
- * Elements are laid out at {@see Canvas::$referenceResolution}, and the canvas
+ * {@see Canvas::$scaleMode} decides how the layout fits the screen. By default
+ * elements are laid out at {@see Canvas::$referenceResolution}, and the canvas
  * scales that layout to fit the screen. The canvas also tracks the selected
  * element used for keyboard and gamepad navigation.
  */
@@ -101,8 +103,28 @@ final class Canvas
     }
 
     /**
+     * How the canvas fits its layout to the screen.
+     *
+     * With {@see CanvasScaleMode::ScaleWithScreenSize} the layout is made for
+     * {@see Canvas::$referenceResolution} and grows or shrinks with the screen.
+     * With {@see CanvasScaleMode::ConstantPixelSize} elements keep their size and
+     * the canvas is as large as the screen. Defaults to {@see CanvasScaleMode::ScaleWithScreenSize}.
+     */
+    public CanvasScaleMode $scaleMode {
+        get {
+            $value = (string) ($this->getState()['scaleMode'] ?? CanvasScaleMode::ScaleWithScreenSize->value);
+            return CanvasScaleMode::tryFrom($value) ?? CanvasScaleMode::ScaleWithScreenSize;
+        }
+
+        set(CanvasScaleMode $value) {
+            NativeEngine::call('ui_canvas_set_scale_mode', $this->canvasId, $value->value);
+        }
+    }
+
+    /**
      * The screen size, in pixels, the canvas layout is designed for.
      *
+     * Used when {@see Canvas::$scaleMode} is {@see CanvasScaleMode::ScaleWithScreenSize}.
      * Element positions and sizes use this resolution. On a different screen
      * size the canvas scales the layout uniformly and centers it. Defaults to `(1280, 720)`.
      */
@@ -124,6 +146,7 @@ final class Canvas
     /**
      * Whether the canvas scales to match the screen width (0), the screen height (1), or a blend of both.
      *
+     * Used when {@see Canvas::$scaleMode} is {@see CanvasScaleMode::ScaleWithScreenSize}.
      * Values are clamped to 0 to 1. Defaults to `0.0`.
      */
     public float $matchWidthOrHeight {
@@ -133,6 +156,22 @@ final class Canvas
 
         set(float $value) {
             NativeEngine::call('ui_canvas_set_match_width_or_height', $this->canvasId, $value);
+        }
+    }
+
+    /**
+     * How many screen pixels one layout unit covers. Use `2.0` to draw every element at twice its size.
+     *
+     * Used when {@see Canvas::$scaleMode} is {@see CanvasScaleMode::ConstantPixelSize}.
+     * Values below `0.01` are read as `0.01`. Defaults to `1.0`.
+     */
+    public float $scaleFactor {
+        get {
+            return (float) ($this->getState()['scaleFactor'] ?? 1.0);
+        }
+
+        set(float $value) {
+            NativeEngine::call('ui_canvas_set_scale_factor', $this->canvasId, $value);
         }
     }
 
@@ -541,8 +580,10 @@ final class Canvas
      *     visible?: bool,
      *     sortOrder?: int,
      *     renderMode?: string,
+     *     scaleMode?: string,
      *     referenceResolution?: array{x?: float, y?: float},
-     *     matchWidthOrHeight?: float
+     *     matchWidthOrHeight?: float,
+     *     scaleFactor?: float
      * }
      */
     private function getState(): array
@@ -554,8 +595,10 @@ final class Canvas
          *     visible?: bool,
          *     sortOrder?: int,
          *     renderMode?: string,
+         *     scaleMode?: string,
          *     referenceResolution?: array{x?: float, y?: float},
-         *     matchWidthOrHeight?: float
+         *     matchWidthOrHeight?: float,
+         *     scaleFactor?: float
          * }|false $state
          */
         $state = NativeEngine::call('ui_canvas_get_state', $this->canvasId);
