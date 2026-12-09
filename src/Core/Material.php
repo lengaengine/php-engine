@@ -46,10 +46,19 @@ use function trim;
 final class Material implements Stringable
 {
     /**
-     * The material file version {@see toAssetDocument()} writes and
-     * {@see fromAssetDocument()} reads.
+     * The material file version {@see toAssetDocument()} writes when every
+     * asset field holds a path. {@see fromAssetDocument()} reads it and
+     * {@see PAIRED_ASSET_DOCUMENT_VERSION}.
      */
     public const int ASSET_DOCUMENT_VERSION = 2;
+
+    /**
+     * The material file version of a document in which an asset field holds
+     * the engine's stored reference to the asset, its ID with its path,
+     * rather than a path alone. The engine writes it, and so does
+     * {@see toAssetDocument()} for a material read with such a reference.
+     */
+    public const int PAIRED_ASSET_DOCUMENT_VERSION = 3;
 
     /**
      * The version of the data {@see __serialize()} writes. Data without a
@@ -316,6 +325,33 @@ final class Material implements Stringable
         'secondaryOffset' => ['secondaryOffset'],
         'secondaryUv' => ['secondaryUvSet'],
     ];
+
+    /**
+     * The kind of asset each asset field of a material file names, as the
+     * engine's material file contract lists them.
+     *
+     * @internal
+     */
+    public const array ASSET_FIELD_KINDS = [
+        'shaderAssetPath' => 'Shader',
+        'baseTexturePath' => 'Texture2D',
+        'normalMapPath' => 'Texture2D',
+        'heightMapPath' => 'Texture2D',
+        'occlusionMapPath' => 'Texture2D',
+        'detailMaskPath' => 'Texture2D',
+        'detailAlbedoPath' => 'Texture2D',
+        'detailNormalMapPath' => 'Texture2D',
+        'emissionMapPath' => 'Texture2D',
+    ];
+
+    /**
+     * The stored asset references the document this material was read from
+     * held, by document key. Each is written back while its field still
+     * names the asset at the reference's path.
+     *
+     * @var array<string, ProjectAssetReference>
+     */
+    private array $assetReferences = [];
 
     private ?string $assetPathValue = null;
     private Color $baseColorValue;
@@ -615,15 +651,19 @@ final class Material implements Stringable
      * Creates a material from a material file's decoded JSON document.
      *
      * The document has the layout {@see toAssetDocument()} writes, at
-     * {@see ASSET_DOCUMENT_VERSION}. Missing or mistyped keys read as their
-     * defaults, and a name that is not one of an enum's values reads as that
-     * field's default, as the engine reads material files. The engine converts
-     * version 1 files when it loads them; this method does not read them.
+     * {@see ASSET_DOCUMENT_VERSION} or {@see PAIRED_ASSET_DOCUMENT_VERSION}.
+     * Missing or mistyped keys read as their defaults, and a name that is not
+     * one of an enum's values reads as that field's default, as the engine
+     * reads material files. An asset field that holds the engine's stored
+     * reference to an asset reads as that asset's path, and the reference is
+     * written back by {@see toAssetDocument()} while the field keeps the path.
+     * The engine converts version 1 files when it loads them; this method does
+     * not read them.
      *
      * @param array<string, mixed> $document The decoded JSON of a material file.
      * @param ?string $assetPath Project-relative path of the file the document came from.
      *
-     * @throws InvalidArgumentException When the document is not a version 2 material document.
+     * @throws InvalidArgumentException When the document is not a version 2 or 3 material document.
      */
     public static function fromAssetDocument(array $document, ?string $assetPath = null): self
     {
@@ -636,11 +676,14 @@ final class Material implements Stringable
     /**
      * Returns the material as a material file's JSON document.
      *
-     * The layout is the one the engine's material files have at
-     * {@see ASSET_DOCUMENT_VERSION}: the name, version, shader and Surface
-     * Options under "material", and the surface inputs, Emission and texture
-     * paths at the root. Texture paths that are not set are empty strings.
-     * The asset path is not part of the document.
+     * The layout is the one the engine's material files have: the name,
+     * version, shader and Surface Options under "material", and the surface
+     * inputs, Emission and texture paths at the root. Texture paths that are
+     * not set are empty strings. A field that still names the asset of a
+     * stored reference the material was read with holds that reference, and
+     * the document is then {@see PAIRED_ASSET_DOCUMENT_VERSION}; otherwise it
+     * is {@see ASSET_DOCUMENT_VERSION}. The asset path is not part of the
+     * document.
      *
      * @return array{
      *     material: array{
@@ -663,15 +706,15 @@ final class Material implements Stringable
      *     smoothness: float,
      *     emissionEnabled: bool,
      *     emissionColor: array{color: string, intensity: float},
-     *     shaderAssetPath: string,
-     *     baseTexturePath: string,
-     *     normalMapPath: string,
-     *     heightMapPath: string,
-     *     occlusionMapPath: string,
-     *     detailMaskPath: string,
-     *     detailAlbedoPath: string,
-     *     detailNormalMapPath: string,
-     *     emissionMapPath: string,
+     *     shaderAssetPath: string|array<string, mixed>,
+     *     baseTexturePath: string|array<string, mixed>,
+     *     normalMapPath: string|array<string, mixed>,
+     *     heightMapPath: string|array<string, mixed>,
+     *     occlusionMapPath: string|array<string, mixed>,
+     *     detailMaskPath: string|array<string, mixed>,
+     *     detailAlbedoPath: string|array<string, mixed>,
+     *     detailNormalMapPath: string|array<string, mixed>,
+     *     emissionMapPath: string|array<string, mixed>,
      *     tiling: array{x: float, y: float},
      *     offset: array{x: float, y: float},
      *     secondaryTiling: array{x: float, y: float},
@@ -681,10 +724,26 @@ final class Material implements Stringable
      */
     public function toAssetDocument(): array
     {
+        $assets = [
+            'shaderAssetPath' => $this->writeAssetField('shaderAssetPath', $this->shaderAssetPath),
+            'baseTexturePath' => $this->writeAssetField('baseTexturePath', $this->albedo),
+            'normalMapPath' => $this->writeAssetField('normalMapPath', $this->normalMap),
+            'heightMapPath' => $this->writeAssetField('heightMapPath', $this->heightMap),
+            'occlusionMapPath' => $this->writeAssetField('occlusionMapPath', $this->occlusion),
+            'detailMaskPath' => $this->writeAssetField('detailMaskPath', $this->detailMask),
+            'detailAlbedoPath' => $this->writeAssetField('detailAlbedoPath', $this->detailAlbedo),
+            'detailNormalMapPath' => $this->writeAssetField('detailNormalMapPath', $this->detailNormalMap),
+            'emissionMapPath' => $this->writeAssetField('emissionMapPath', $this->emissionMap),
+        ];
+        $paired = false;
+        foreach ($assets as $value) {
+            $paired = $paired || is_array($value);
+        }
+
         return [
             'material' => [
                 'name' => $this->name === '' ? 'Material' : $this->name,
-                'version' => self::ASSET_DOCUMENT_VERSION,
+                'version' => $paired ? self::PAIRED_ASSET_DOCUMENT_VERSION : self::ASSET_DOCUMENT_VERSION,
                 'shader' => $this->shaderMode->value,
                 'surfaceOptions' => [
                     'surfaceType' => $this->surfaceType->value,
@@ -702,15 +761,15 @@ final class Material implements Stringable
             'smoothness' => $this->smoothness,
             'emissionEnabled' => $this->emissionEnabled,
             'emissionColor' => $this->emissionColor->toAssetValue(),
-            'shaderAssetPath' => $this->shaderAssetPath ?? '',
-            'baseTexturePath' => $this->albedo ?? '',
-            'normalMapPath' => $this->normalMap ?? '',
-            'heightMapPath' => $this->heightMap ?? '',
-            'occlusionMapPath' => $this->occlusion ?? '',
-            'detailMaskPath' => $this->detailMask ?? '',
-            'detailAlbedoPath' => $this->detailAlbedo ?? '',
-            'detailNormalMapPath' => $this->detailNormalMap ?? '',
-            'emissionMapPath' => $this->emissionMap ?? '',
+            'shaderAssetPath' => $assets['shaderAssetPath'],
+            'baseTexturePath' => $assets['baseTexturePath'],
+            'normalMapPath' => $assets['normalMapPath'],
+            'heightMapPath' => $assets['heightMapPath'],
+            'occlusionMapPath' => $assets['occlusionMapPath'],
+            'detailMaskPath' => $assets['detailMaskPath'],
+            'detailAlbedoPath' => $assets['detailAlbedoPath'],
+            'detailNormalMapPath' => $assets['detailNormalMapPath'],
+            'emissionMapPath' => $assets['emissionMapPath'],
             'tiling' => self::writeVector2($this->tiling),
             'offset' => self::writeVector2($this->offset),
             'secondaryTiling' => self::writeVector2($this->secondaryTiling),
@@ -920,9 +979,11 @@ final class Material implements Stringable
     private function readAssetDocumentFields(array $document): void
     {
         $header = is_array($document['material'] ?? null) ? $document['material'] : [];
-        if (($header['version'] ?? null) !== self::ASSET_DOCUMENT_VERSION) {
+        $version = $header['version'] ?? null;
+        if ($version !== self::ASSET_DOCUMENT_VERSION && $version !== self::PAIRED_ASSET_DOCUMENT_VERSION) {
             throw new InvalidArgumentException(
                 'Material documents must be version ' . self::ASSET_DOCUMENT_VERSION
+                . ' or ' . self::PAIRED_ASSET_DOCUMENT_VERSION
                 . '. The engine converts version 1 material files when it loads them.',
             );
         }
@@ -949,15 +1010,16 @@ final class Material implements Stringable
             new HdrColor(Color::black()),
         );
 
-        $this->shaderAssetPath = self::normalizeNullablePath($document['shaderAssetPath'] ?? null);
-        $this->albedo = self::normalizeNullablePath($document['baseTexturePath'] ?? null);
-        $this->normalMap = self::normalizeNullablePath($document['normalMapPath'] ?? null);
-        $this->heightMap = self::normalizeNullablePath($document['heightMapPath'] ?? null);
-        $this->occlusion = self::normalizeNullablePath($document['occlusionMapPath'] ?? null);
-        $this->detailMask = self::normalizeNullablePath($document['detailMaskPath'] ?? null);
-        $this->detailAlbedo = self::normalizeNullablePath($document['detailAlbedoPath'] ?? null);
-        $this->detailNormalMap = self::normalizeNullablePath($document['detailNormalMapPath'] ?? null);
-        $this->emissionMap = self::normalizeNullablePath($document['emissionMapPath'] ?? null);
+        $this->assetReferences = [];
+        $this->shaderAssetPath = $this->readAssetField($document, 'shaderAssetPath');
+        $this->albedo = $this->readAssetField($document, 'baseTexturePath');
+        $this->normalMap = $this->readAssetField($document, 'normalMapPath');
+        $this->heightMap = $this->readAssetField($document, 'heightMapPath');
+        $this->occlusion = $this->readAssetField($document, 'occlusionMapPath');
+        $this->detailMask = $this->readAssetField($document, 'detailMaskPath');
+        $this->detailAlbedo = $this->readAssetField($document, 'detailAlbedoPath');
+        $this->detailNormalMap = $this->readAssetField($document, 'detailNormalMapPath');
+        $this->emissionMap = $this->readAssetField($document, 'emissionMapPath');
 
         $this->tiling = self::readVector2($document['tiling'] ?? null, new Vector2(1.0, 1.0));
         $this->offset = self::readVector2($document['offset'] ?? null, new Vector2(0.0, 0.0));
@@ -1041,6 +1103,45 @@ final class Material implements Stringable
     private static function writeVector2(Vector2 $value): array
     {
         return ['x' => $value->x, 'y' => $value->y];
+    }
+
+    /**
+     * The path an asset field of a material file names, as the engine reads
+     * it: a path as it is, or the path of a stored reference to an asset of
+     * the field's kind, which is kept to write back. A stored reference that
+     * is malformed or of another kind names no asset.
+     *
+     * @param array<string, mixed> $document
+     */
+    private function readAssetField(array $document, string $key): ?string
+    {
+        $value = $document[$key] ?? null;
+        if (!ProjectAssetReference::isRecord($value)) {
+            return self::normalizeNullablePath($value);
+        }
+
+        $reference = ProjectAssetReference::tryFrom($value, self::ASSET_FIELD_KINDS[$key]);
+        if ($reference === null) {
+            return null;
+        }
+
+        $this->assetReferences[$key] = $reference;
+
+        return $reference->path;
+    }
+
+    /**
+     * An asset field's value in a material file: the stored reference it was
+     * read with while the field still names that reference's asset, as the
+     * engine writes it back, and the path otherwise, '' for none.
+     *
+     * @return string|array<string, mixed>
+     */
+    private function writeAssetField(string $key, ?string $path): string|array
+    {
+        $reference = $this->assetReferences[$key] ?? null;
+
+        return $reference !== null && $reference->path === $path ? $reference->record : $path ?? '';
     }
 
     private static function normalizeNullablePath(mixed $path): ?string

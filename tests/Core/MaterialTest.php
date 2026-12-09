@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Lenga\Engine\Core\Color;
 use Lenga\Engine\Core\HdrColor;
 use Lenga\Engine\Core\Material;
+use Lenga\Engine\Core\ProjectAssetReference;
 use Lenga\Engine\Core\Vector2;
 use Lenga\Engine\Enumerations\MaterialBlendingMode;
 use Lenga\Engine\Enumerations\MaterialDepthTest;
@@ -511,6 +512,96 @@ final class MaterialTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         Material::fromAssetDocument(['material' => ['version' => 1, 'renderingMode' => 'Fade']]);
+    }
+
+    public function testMaterialDocumentRejectsAVersionNewerThanTheEngineWrites(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Material::fromAssetDocument(['material' => ['version' => 4]]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function storedTexture(string $id, string $path): array
+    {
+        return [
+            ProjectAssetReference::MARKER => ProjectAssetReference::VERSION,
+            ProjectAssetReference::ID => $id,
+            ProjectAssetReference::PATH => $path,
+            ProjectAssetReference::KIND => 'Texture2D',
+        ];
+    }
+
+    public function testMaterialReadsAndWritesBackTheEngineStoredAssetReferences(): void
+    {
+        $shaft = self::storedTexture('shaft-id', 'Assets/UI/Shaft.png');
+        $document = self::groundMaterial()->toAssetDocument();
+        $document['material']['version'] = Material::PAIRED_ASSET_DOCUMENT_VERSION;
+        $document['baseTexturePath'] = $shaft;
+        $document['emissionMapPath'] = $shaft;
+
+        $material = Material::fromAssetDocument($document, 'Assets/UI/Shaft.material.json');
+
+        self::assertSame('Assets/UI/Shaft.png', $material->albedo, 'a stored reference reads as its asset path');
+        self::assertSame('Assets/UI/Shaft.png', $material->emissionMap);
+        self::assertSame($document, $material->toAssetDocument(), 'the references are written back as they were');
+
+        $material->emissionMap = 'Assets/UI/Glow.png';
+        $changed = $material->toAssetDocument();
+        self::assertSame($shaft, $changed['baseTexturePath'], 'a field that keeps its asset keeps its reference');
+        self::assertSame('Assets/UI/Glow.png', $changed['emissionMapPath'], 'a field given another asset holds its path');
+        self::assertSame(Material::PAIRED_ASSET_DOCUMENT_VERSION, $changed['material']['version']);
+
+        $material->albedo = null;
+        $plain = $material->toAssetDocument();
+        self::assertSame('', $plain['baseTexturePath']);
+        self::assertSame(
+            Material::ASSET_DOCUMENT_VERSION,
+            $plain['material']['version'],
+            'a document with no stored reference left is the version of plain paths',
+        );
+    }
+
+    public function testMaterialReadsAMalformedOrMistypedStoredReferenceAsNoAsset(): void
+    {
+        $document = ['material' => ['version' => Material::PAIRED_ASSET_DOCUMENT_VERSION]];
+        $document['baseTexturePath'] = [ProjectAssetReference::MARKER => 2] + self::storedTexture('id', 'Assets/A.png');
+        $document['normalMapPath'] = ['assetKind' => 'Shader'] + self::storedTexture('id', 'Assets/A.png');
+        $document['heightMapPath'] = self::storedTexture('id', '../Outside.png');
+        $document['shaderAssetPath'] = self::storedTexture('id', 'Assets/A.png');
+
+        $material = Material::fromAssetDocument($document);
+
+        self::assertNull($material->albedo, 'a record of another format');
+        self::assertNull($material->normalMap, 'a record of another kind of asset');
+        self::assertNull($material->heightMap, 'a record whose path leaves the project');
+        self::assertNull($material->shaderAssetPath, 'a texture record in the shader field');
+        self::assertSame(Material::ASSET_DOCUMENT_VERSION, $material->toAssetDocument()['material']['version']);
+    }
+
+    public function testARendererSlotWithStoredReferencesGoesBackWithThem(): void
+    {
+        $shaft = self::storedTexture('shaft-id', 'Assets/UI/Shaft.png');
+        $document = (new Material(name: 'Light Shaft'))->toAssetDocument();
+        $document['material']['version'] = Material::PAIRED_ASSET_DOCUMENT_VERSION;
+        $document['baseTexturePath'] = $shaft;
+
+        $material = Material::fromRendererSlot(['assetPath' => 'Assets/UI/Light Shaft.material.json', 'document' => $document]);
+        $material->smoothness = 0.8;
+        $slot = $material->toRendererSlot();
+
+        self::assertSame('Assets/UI/Light Shaft.material.json', $slot['assetPath']);
+        self::assertSame($shaft, $slot['document']['baseTexturePath']);
+        self::assertSame(0.8, $slot['document']['smoothness']);
+
+        $roundTripped = unserialize(
+            serialize($material),
+            ['allowed_classes' => [Material::class, Color::class, HdrColor::class, Vector2::class]],
+        );
+        self::assertInstanceOf(Material::class, $roundTripped);
+        self::assertSame($shaft, $roundTripped->toAssetDocument()['baseTexturePath'], 'serialization keeps the reference');
     }
 
     public function testMaterialSerializesEveryField(): void
