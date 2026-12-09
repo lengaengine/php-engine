@@ -851,8 +851,8 @@ final class Transform
     /**
      * Turns the object so {@see Transform::$forward} points at a world position.
      *
-     * The object's roll (Z angle) is set to `0`. Use it for cameras that follow a target
-     * and for turrets. Nothing happens when the target is at the object's own position.
+     * The object's top turns toward world up, so it does not lean to either side. Use it
+     * for cameras that follow a target and for turrets. Nothing happens when the target is at the object's own position.
      *
      * @param Vector3 $worldPosition Point to face, in world space.
      */
@@ -868,14 +868,12 @@ final class Transform
             return;
         }
 
-        $direction = Vector3::difference($worldPosition, $this->position)->normalized;
+        $direction = Vector3::difference($worldPosition, $this->position);
         if ($direction->sqrMagnitude <= 0.000001) {
             return;
         }
 
-        $pitch = rad2deg(asin(max(-1.0, min(1.0, $direction->y))));
-        $yaw = rad2deg(atan2($direction->x, -$direction->z));
-        $this->eulerAngles = new Vector3($pitch, $yaw, 0.0);
+        $this->rotation = Quaternion::lookRotation($direction);
     }
 
     /**
