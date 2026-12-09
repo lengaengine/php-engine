@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Lenga\Engine\Tests\Core;
 
 use Lenga\Engine\Core\DirectionalLight;
-use Lenga\Engine\Core\Vector3;
 use Lenga\Engine\Enumerations\ShadowCascadeCount;
 use PHPUnit\Framework\TestCase;
 use ReflectionNamedType;
@@ -22,16 +21,19 @@ final class DirectionalLightTest extends TestCase
             'shadowDepthBias' => 'float',
             'shadowNormalBias' => 'float',
             'softShadows' => 'bool',
-            'shadowCascadeCount' => ShadowCascadeCount::class,
-            'shadowCascadeSplits' => Vector3::class,
-            'shadowCascade2Split' => 'float',
-            'shadowCascadeBlend' => 'float',
         ];
 
         foreach ($expected as $name => $type) {
             $propertyType = (new ReflectionProperty(DirectionalLight::class, $name))->getType();
             self::assertInstanceOf(ReflectionNamedType::class, $propertyType, $name);
             self::assertSame($type, $propertyType->getName(), $name);
+        }
+    }
+
+    public function testTheCascadesAreProjectSettingsNotLightProperties(): void
+    {
+        foreach (['shadowCascadeCount', 'shadowCascadeSplits', 'shadowCascade2Split', 'shadowCascadeBlend'] as $name) {
+            self::assertFalse(property_exists(DirectionalLight::class, $name), $name);
         }
     }
 

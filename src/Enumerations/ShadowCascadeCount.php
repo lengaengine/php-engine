@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Lenga\Engine\Enumerations;
 
 /**
- * How many cascades a directional light splits its shadow into along the
+ * How many cascades the directional light's shadow is split into along the
  * camera's view.
  *
- * Use it with {@see \Lenga\Engine\Core\DirectionalLight::$shadowCascadeCount}.
+ * {@see \Lenga\Engine\Rendering\RenderingSettings::getShadowCascadeCount()} returns it.
  */
 enum ShadowCascadeCount: int
 {
@@ -18,6 +18,6 @@ enum ShadowCascadeCount: int
     /** Two cascades: a sharp one near the camera and one for the rest. */
     case Two = 2;
 
-    /** Four cascades, sharp near the camera and wide in the distance. A web build draws two. */
+    /** Four cascades, sharp near the camera and wide in the distance. */
     case Four = 4;
 }

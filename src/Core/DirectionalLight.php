@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Lenga\Engine\Core;
 
 use Lenga\Engine\Attributes\Min;
-use Lenga\Engine\Enumerations\ShadowCascadeCount;
 use Lenga\Engine\Internal\ColorBridge;
 use function is_array;
 
@@ -149,81 +148,6 @@ final class DirectionalLight extends Component
 
         set(bool $value) {
             NativeEngine::call('directional_light_set_soft_shadows', $this->componentId, $value);
-        }
-    }
-
-    /**
-     * How many cascades the shadow is split into. More cascades keep shadows
-     * sharp close to the camera across a long Shadow Distance.
-     *
-     * Defaults to four. In a web build the engine draws at most two.
-     */
-    public ShadowCascadeCount $shadowCascadeCount {
-        get {
-            return ShadowCascadeCount::tryFrom((int) ($this->getState()['shadowCascadeCount'] ?? 4))
-                ?? ShadowCascadeCount::Four;
-        }
-
-        set(ShadowCascadeCount $value) {
-            NativeEngine::call('directional_light_set_shadow_cascade_count', $this->componentId, $value->value);
-        }
-    }
-
-    /**
-     * Where each cascade after the first begins with four cascades, as a
-     * fraction of the Shadow Distance: `x` for the second cascade, `y` for the third and `z` for the
-     * fourth. Two cascades use {@see DirectionalLight::$shadowCascade2Split}.
-     *
-     * Defaults to `(0.067, 0.2, 0.467)`.
-     */
-    public Vector3 $shadowCascadeSplits {
-        get {
-            $splits = $this->getState()['shadowCascadeSplits'] ?? [];
-
-            return new Vector3(
-                (float) ($splits['x'] ?? 0.067),
-                (float) ($splits['y'] ?? 0.2),
-                (float) ($splits['z'] ?? 0.467),
-            );
-        }
-
-        set(Vector3 $value) {
-            NativeEngine::call('directional_light_set_shadow_cascade_splits', $this->componentId, $value->x, $value->y, $value->z);
-        }
-    }
-
-    /**
-     * Where the second cascade begins with two cascades, as a fraction of the
-     * Shadow Distance.
-     *
-     * Defaults to `0.25`.
-     */
-    #[Min(0)]
-    public float $shadowCascade2Split {
-        get {
-            return (float) ($this->getState()['shadowCascade2Split'] ?? 0.25);
-        }
-
-        set(float $value) {
-            NativeEngine::call('directional_light_set_shadow_cascade_2_split', $this->componentId, $value);
-        }
-    }
-
-    /**
-     * The fraction of each cascade, at its far end, over which it blends into
-     * the next. The last cascade fades out over the same fraction before the
-     * Shadow Distance.
-     *
-     * Defaults to `0.2`.
-     */
-    #[Min(0)]
-    public float $shadowCascadeBlend {
-        get {
-            return (float) ($this->getState()['shadowCascadeBlend'] ?? 0.2);
-        }
-
-        set(float $value) {
-            NativeEngine::call('directional_light_set_shadow_cascade_blend', $this->componentId, $value);
         }
     }
 
