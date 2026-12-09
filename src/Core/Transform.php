@@ -42,6 +42,9 @@ namespace Lenga\Engine\Core;
  */
 final class Transform
 {
+    private const string LOOK_AT_OWN_POSITION_WARNING =
+        "lookAt was given a target at the object's own position, so its rotation was left unchanged.";
+
     /**
      * Creates a Transform.
      *
@@ -851,29 +854,39 @@ final class Transform
     /**
      * Turns the object so {@see Transform::$forward} points at a world position.
      *
-     * The object's top turns toward world up, so it does not lean to either side. Use it
-     * for cameras that follow a target and for turrets. Nothing happens when the target is at the object's own position.
+     * The object's top turns toward `$worldUp`, world up by default, so it does not lean to
+     * either side. Use it for cameras that follow a target and for turrets. When the target
+     * is straight along `$worldUp`, the object takes the shortest turn from its resting
+     * direction to face it, as {@see Quaternion::lookRotation()} does. When the target is at
+     * the object's own position, the rotation stays as it was and a warning appears in the
+     * Console.
      *
      * @param Vector3 $worldPosition Point to face, in world space.
+     * @param Vector3|null $worldUp Direction the object's top turns toward; null uses {@see Vector3::up()}.
      */
-    public function lookAt(Vector3 $worldPosition): void
+    public function lookAt(Vector3 $worldPosition, ?Vector3 $worldUp = null): void
     {
+        $up = $worldUp ?? Vector3::up();
         if ($this->nativeId !== null) {
             NativeEngine::call('transform_look_at_by_id',
                 $this->nativeId,
                 $worldPosition->x,
                 $worldPosition->y,
                 $worldPosition->z,
+                $up->x,
+                $up->y,
+                $up->z,
             );
             return;
         }
 
         $direction = Vector3::difference($worldPosition, $this->position);
         if ($direction->sqrMagnitude <= 0.000001) {
+            Debug::warn(self::LOOK_AT_OWN_POSITION_WARNING);
             return;
         }
 
-        $this->rotation = Quaternion::lookRotation($direction);
+        $this->rotation = Quaternion::lookRotation($direction, $up);
     }
 
     /**

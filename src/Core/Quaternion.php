@@ -328,7 +328,10 @@ final class Quaternion implements ArrayAccess
      * Use it to aim a camera, turret or character at a target:
      * `Quaternion::lookRotation(Vector3::difference($target, $position))`.
      * The rotation turns the object's forward direction, negative Z
-     * ({@see Vector3::back()}), toward `$forward`. Returns
+     * ({@see Vector3::back()}), toward `$forward`, with its top toward
+     * `$upwards`. When `$upwards` points along `$forward` or has zero length,
+     * the result is the shortest turn from negative Z to `$forward`
+     * ({@see Quaternion::fromToRotation()}). Returns
      * {@see Quaternion::identity()} when `$forward` has zero length.
      *
      * @param Vector3 $forward The direction to face.
@@ -342,16 +345,9 @@ final class Quaternion implements ArrayAccess
 
         $forwardAxis = $forward->normalized;
         $upAxis = ($upwards ?? Vector3::up())->normalized;
-        if ($upAxis->sqrMagnitude <= self::EPSILON) {
-            $upAxis = Vector3::up();
-        }
-
         $rightAxis = Vector3::cross($forwardAxis, $upAxis);
         if ($rightAxis->sqrMagnitude <= self::EPSILON) {
-            $rightAxis = Vector3::cross(
-                $forwardAxis,
-                \abs(Vector3::dot($forwardAxis, Vector3::up())) < 0.999 ? Vector3::up() : Vector3::right(),
-            );
+            return self::fromToRotation(Vector3::back(), $forwardAxis);
         }
 
         $rightAxis = $rightAxis->normalized;
