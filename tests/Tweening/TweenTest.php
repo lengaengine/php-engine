@@ -355,6 +355,10 @@ namespace Lenga\Engine\Tests\Tweening {
             self::assertSame('worldRotation', $created['target']['property']);
             self::assertSame([1.0, 2.0, 3.0], $created['to']);
             self::assertTrue($created['options']['lookAt']);
+            self::assertNull($created['options']['lookAtUp']);
+
+            $bank = Tween::lookAtTo($transform, new Vector3(1.0, 2.0, 3.0), 0.5, worldUp: new Vector3(1.0, 0.0, 0.0));
+            self::assertSame([1.0, 0.0, 0.0], $this->state()['created'][$bank->id]['options']['lookAtUp']);
         }
 
         public function testLightCameraAndMaterialTweensNameTheirTargets(): void

@@ -4,6 +4,8 @@ All notable changes to `lenga/engine` will be documented in this file.
 
 ## Unreleased
 
+## 0.11.0
+
 ### Removed
 
 - `Renderer` no longer calls the per-type `<renderer>_set_material_path`, `<renderer>_set_material_paths` and `<renderer>_set_color` native functions to assign materials, and no longer throws a `LogicException` for several material assets; it uses the renderer material bridge. The engine keeps `<renderer>_set_material_path` and `<renderer>_set_color` for scripts that call them.
@@ -57,9 +59,9 @@ All notable changes to `lenga/engine` will be documented in this file.
 - `InputFieldContentType` in `Lenga\Engine\Enumerations`: `Standard`, `IntegerNumber`, `DecimalNumber`, `Alphanumeric`, `Name`, `EmailAddress`, `Password` and `Pin`. Each decides which characters a field accepts and which keyboard phones show; Password and Pin show the mask character.
 - `UIElement::dispatchNativeEvent()` and `UIElement::releaseNativeElements()` (internal), which the engine calls to deliver UI events to scripts and to let go of destroyed elements.
 
-### Deprecated
+### Removed
 
-- `Renderer::setColor()` is removed in Lenga 0.11.0. It has been deprecated since 0.9.0 and now carries `#[\Deprecated]`, so each call logs a deprecation notice. Assign `$renderer->material = Material::fromColor(...)` instead.
+- Removed `Renderer::setColor()`. To assign a plain colour to a renderer, use `$renderer->material = Material::fromColor(Color::fromRGBA(255, 90, 90))`.
 
 ## 0.9.1 - 2026-08-07
 

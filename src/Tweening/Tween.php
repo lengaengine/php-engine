@@ -250,14 +250,16 @@ final class Tween
      * );
      * ```
      *
-     * An object that sits on the point keeps its rotation. A look-at tween
-     * cannot be relative; {@see TweenOptions::relative()} stops it from starting.
+     * An object that sits on the point keeps its rotation, and a warning
+     * appears in the Console. A look-at tween cannot be relative;
+     * {@see TweenOptions::relative()} stops it from starting.
      *
      * @param Transform $transform The Transform to turn.
      * @param Vector3 $worldPoint The point in the world to face.
      * @param float $duration Length of the tween in seconds, or degrees per second with {@see TweenOptions::speedBased()}.
      * @param TweenOptions|null $options Delay, easing, loops and callbacks. Null uses {@see TweenOptions::make()}.
      * @param Quaternion|null $from The world rotation to start from. Null starts from the rotation the Transform has when the tween starts.
+     * @param Vector3|null $worldUp Direction the object's top turns toward, as in {@see Transform::lookAt()}; null uses {@see Vector3::up()}.
      * @return TweenHandle A handle to pause, cancel, finish or wait for the tween.
      * @throws LogicException When the Transform is not part of the running scene.
      */
@@ -267,6 +269,7 @@ final class Tween
         float $duration,
         ?TweenOptions $options = null,
         ?Quaternion $from = null,
+        ?Vector3 $worldUp = null,
     ): TweenHandle {
         return self::play(
             self::transformTarget($transform, 'worldRotation'),
@@ -274,7 +277,7 @@ final class Tween
             $duration,
             $options,
             self::quaternion($from),
-            ['lookAt' => true],
+            ['lookAt' => true, 'lookAtUp' => self::vector3($worldUp)],
         );
     }
 

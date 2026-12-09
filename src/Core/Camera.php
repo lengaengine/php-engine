@@ -101,12 +101,12 @@ final class Camera extends Component
      * Vertical viewing angle of a perspective camera, in degrees.
      *
      * Smaller values zoom in and larger values show more of the scene. Values
-     * below 1 are treated as 1 and values above 179 as 179. Defaults to `45`.
+     * below 1 are treated as 1 and values above 179 as 179. Defaults to `60`.
      */
     #[Range(1, 179)]
     public float $fieldOfView {
         get {
-            return (float) ($this->getState()['fieldOfView'] ?? 45.0);
+            return (float) ($this->getState()['fieldOfView'] ?? 60.0);
         }
 
         set(float $value) {
@@ -120,12 +120,12 @@ final class Camera extends Component
      * In a 2D scene it is half the height of the view, so larger values zoom
      * out. A 2D perspective camera also uses it to frame the view. A
      * {@see CameraRig} can ease it toward {@see CameraRig::$targetSize}.
-     * Values below 0.01 are treated as 0.01. Defaults to `10`.
+     * Values below 0.01 are treated as 0.01. Defaults to `5`.
      */
     #[Min(0.01)]
     public float $orthographicSize {
         get {
-            return (float) ($this->getState()['orthographicSize'] ?? 10.0);
+            return (float) ($this->getState()['orthographicSize'] ?? 5.0);
         }
 
         set(float $value) {

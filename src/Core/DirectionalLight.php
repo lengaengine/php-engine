@@ -65,13 +65,14 @@ final class DirectionalLight extends Component
     /**
      * How dark the shadows this light casts are.
      *
-     * 0 gives no visible shadow and higher values give darker shadows. Values
-     * around `0.55` to `0.75` suit most scenes. Defaults to `0.65`.
+     * 0 gives no visible shadow and 1 gives the darkest shadow, as direct
+     * sunlight casts. Lower it to let more light into shadowed areas.
+     * Defaults to `1.0`.
      */
     #[Min(0)]
     public float $shadowStrength {
         get {
-            return (float) ($this->getState()['shadowStrength'] ?? 0.65);
+            return (float) ($this->getState()['shadowStrength'] ?? 1.0);
         }
 
         set(float $value) {
@@ -84,12 +85,12 @@ final class DirectionalLight extends Component
      *
      * The shadow is split into cascades along the camera's view up to this
      * distance, and fades out just before it. Shorter distances give sharper
-     * shadows. Values around `20` to `60` suit most scenes. Defaults to `28.0`.
+     * shadows. Values around `20` to `60` suit most scenes. Defaults to `50.0`.
      */
     #[Min(1)]
     public float $shadowDistance {
         get {
-            return (float) ($this->getState()['shadowDistance'] ?? 28.0);
+            return (float) ($this->getState()['shadowDistance'] ?? 50.0);
         }
 
         set(float $value) {
