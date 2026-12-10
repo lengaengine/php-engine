@@ -4,6 +4,11 @@ All notable changes to `lenga/engine` will be documented in this file.
 
 ## Unreleased
 
+### Added
+
+- `SpriteRenderer::$wrap` chooses what a sprite's image samples past its edges, with the `SpriteWrap` enum in `Lenga\Engine\Enumerations`. `SpriteWrap::ByDrawMode`, the default, clamps a Simple sprite, so its edges no longer blend with the opposite edge under smooth filtering, and repeats a Tiled sprite, so its tiles join. `SpriteWrap::Clamp` and `SpriteWrap::Repeat` choose one for either draw mode.
+- `Material::$wrap` chooses what a material's textures sample past their edges, with the `TextureWrap` enum (`Repeat`, `Clamp`, `Mirror`). It defaults to `Repeat`, so tiling, offsets and model UVs outside 0 to 1 repeat the texture.
+
 ## 0.11.0
 
 ### Removed

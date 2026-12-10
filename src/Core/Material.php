@@ -13,6 +13,7 @@ use Lenga\Engine\Enumerations\MaterialRenderFace;
 use Lenga\Engine\Enumerations\MaterialShaderMode;
 use Lenga\Engine\Enumerations\MaterialSurfaceType;
 use Lenga\Engine\Enumerations\MaterialUvSet;
+use Lenga\Engine\Enumerations\TextureWrap;
 use Stringable;
 use function is_array;
 use function is_bool;
@@ -324,6 +325,7 @@ final class Material implements Stringable
         'secondaryTiling' => ['secondaryTiling'],
         'secondaryOffset' => ['secondaryOffset'],
         'secondaryUv' => ['secondaryUvSet'],
+        'wrap' => ['wrap'],
     ];
 
     /**
@@ -416,6 +418,7 @@ final class Material implements Stringable
      * @param int $sortingPriority Draw order among surfaces of the same type, -50..50.
      * @param MaterialDepthWrite $depthWrite Whether the surface writes depth.
      * @param MaterialDepthTest $depthTest The depth comparison fragments must pass.
+     * @param TextureWrap $wrap What the textures sample past their edges: Repeat keeps the pattern where tiling, offset or the model's UVs leave 0 to 1.
      */
     public function __construct(
         ?string $assetPath = null,
@@ -580,6 +583,12 @@ final class Material implements Stringable
                 $this->recordChange('depthTest');
             }
         },
+        public TextureWrap $wrap = TextureWrap::Repeat {
+            set {
+                $this->wrap = $value;
+                $this->recordChange('wrap');
+            }
+        },
     ) {
         $this->assetPathValue = self::normalizeNullablePath($assetPath);
         $this->shader = $shader;
@@ -719,7 +728,8 @@ final class Material implements Stringable
      *     offset: array{x: float, y: float},
      *     secondaryTiling: array{x: float, y: float},
      *     secondaryOffset: array{x: float, y: float},
-     *     secondaryUvSet: string
+     *     secondaryUvSet: string,
+     *     wrap: string
      * }
      */
     public function toAssetDocument(): array
@@ -775,6 +785,7 @@ final class Material implements Stringable
             'secondaryTiling' => self::writeVector2($this->secondaryTiling),
             'secondaryOffset' => self::writeVector2($this->secondaryOffset),
             'secondaryUvSet' => $this->secondaryUv->value,
+            'wrap' => $this->wrap->value,
         ];
     }
 
@@ -1026,6 +1037,7 @@ final class Material implements Stringable
         $this->secondaryTiling = self::readVector2($document['secondaryTiling'] ?? null, new Vector2(1.0, 1.0));
         $this->secondaryOffset = self::readVector2($document['secondaryOffset'] ?? null, new Vector2(0.0, 0.0));
         $this->secondaryUv = MaterialUvSet::tryFrom(self::readString($document, 'secondaryUvSet')) ?? MaterialUvSet::UV0;
+        $this->wrap = TextureWrap::tryFrom(self::readString($document, 'wrap')) ?? TextureWrap::Repeat;
     }
 
     /**

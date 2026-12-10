@@ -17,6 +17,7 @@ use Lenga\Engine\Enumerations\MaterialRenderFace;
 use Lenga\Engine\Enumerations\MaterialShaderMode;
 use Lenga\Engine\Enumerations\MaterialSurfaceType;
 use Lenga\Engine\Enumerations\MaterialUvSet;
+use Lenga\Engine\Enumerations\TextureWrap;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use function array_column;
@@ -462,6 +463,7 @@ final class MaterialTest extends TestCase
             'secondaryTiling' => ['x' => 4.0, 'y' => 5.0],
             'secondaryOffset' => ['x' => 0.75, 'y' => 0.125],
             'secondaryUvSet' => 'UV1',
+            'wrap' => 'Clamp',
         ], self::groundMaterial()->toAssetDocument());
     }
 
@@ -767,6 +769,7 @@ final class MaterialTest extends TestCase
             sortingPriority: -3,
             depthWrite: MaterialDepthWrite::ForceDisabled,
             depthTest: MaterialDepthTest::Greater,
+            wrap: TextureWrap::Clamp,
         );
     }
 }
