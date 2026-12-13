@@ -10,6 +10,8 @@ namespace Lenga\Engine\UI;
  * Assign to {@see UIElement::$layoutGroup}. Spacing and padding are in canvas
  * units. Disabling size control on an axis keeps child sizes on that axis.
  * Switching to {@see UILayoutMode::None} restores authored placement.
+ * A Grid uses uniform cells. It fits columns automatically unless you set
+ * a fixed constraint. Cell dimensions are independent of child sizing hints.
  */
 final readonly class UILayoutGroup
 {
@@ -22,6 +24,10 @@ final readonly class UILayoutGroup
         public UILayoutAlignment $verticalAlignment = UILayoutAlignment::Start,
         public bool $controlWidth = true,
         public bool $controlHeight = true,
+        public float $cellWidth = 100.0,
+        public float $cellHeight = 30.0,
+        public UILayoutGridConstraint $gridConstraint = UILayoutGridConstraint::Auto,
+        public int $constraintCount = 1,
     ) {}
 
     /** @internal */
@@ -36,6 +42,10 @@ final readonly class UILayoutGroup
             UILayoutAlignment::tryFrom((string) ($state['verticalAlignment'] ?? '')) ?? UILayoutAlignment::Start,
             (bool) ($state['controlWidth'] ?? true),
             (bool) ($state['controlHeight'] ?? true),
+            (float) ($state['cellSize']['x'] ?? 100.0),
+            (float) ($state['cellSize']['y'] ?? 30.0),
+            UILayoutGridConstraint::tryFrom((string) ($state['gridConstraint'] ?? '')) ?? UILayoutGridConstraint::Auto,
+            (int) ($state['constraintCount'] ?? 1),
         );
     }
 
@@ -50,6 +60,9 @@ final readonly class UILayoutGroup
             'verticalAlignment' => $this->verticalAlignment->value,
             'controlWidth' => $this->controlWidth,
             'controlHeight' => $this->controlHeight,
+            'cellSize' => ['x' => $this->cellWidth, 'y' => $this->cellHeight],
+            'gridConstraint' => $this->gridConstraint->value,
+            'constraintCount' => $this->constraintCount,
         ];
     }
 }

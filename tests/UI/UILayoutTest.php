@@ -31,6 +31,7 @@ namespace Lenga\Engine\Tests\UI {
     use Lenga\Engine\UI\UILayoutAlignment;
     use Lenga\Engine\UI\UILayoutAxis;
     use Lenga\Engine\UI\UILayoutElement;
+    use Lenga\Engine\UI\UILayoutGridConstraint;
     use Lenga\Engine\UI\UILayoutGroup;
     use Lenga\Engine\UI\UILayoutMode;
     use Lenga\Engine\UI\UILayoutPadding;
@@ -89,6 +90,24 @@ namespace Lenga\Engine\Tests\UI {
             $bounds = ['x' => 10.0, 'y' => 22.0, 'width' => 160.0, 'height' => 25.0];
             $GLOBALS['lenga_layout_test'][self::ID]['bounds'] = $bounds;
             self::assertSame($bounds, $element->getLayoutBounds());
+        }
+
+        public function testGridSettingsRoundTripThroughTheEngine(): void
+        {
+            $element = $this->element();
+            $grid = new UILayoutGroup(
+                mode: UILayoutMode::Grid,
+                horizontalSpacing: 6.0,
+                verticalSpacing: 8.0,
+                cellWidth: 48.0,
+                cellHeight: 32.0,
+                gridConstraint: UILayoutGridConstraint::FixedRows,
+                constraintCount: 3,
+            );
+            $element->layoutGroup = $grid;
+
+            self::assertEquals($grid, $element->layoutGroup);
+            self::assertSame(['x' => 48, 'y' => 32], $GLOBALS['lenga_layout_test'][self::ID]['group']['cellSize']);
         }
 
         public function testRejectedLayoutReportsTheEngineError(): void

@@ -10,4 +10,5 @@ enum UILayoutMode: string
     case None = 'None';
     case Horizontal = 'Horizontal';
     case Vertical = 'Vertical';
+    case Grid = 'Grid';
 }
