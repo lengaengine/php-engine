@@ -231,6 +231,23 @@ final class Text extends UIElement
     }
 
     /**
+     * Give each glyph the same advance as a fraction of the font size (em).
+     *
+     * For example, `0.65` advances by 65% of the font size per glyph, before
+     * letter spacing. The font, baseline and line height stay the same.
+     * The default `0.0` uses the font's natural advances.
+     */
+    public float $fixedGlyphAdvance {
+        get {
+            return (float) ($this->getState()['fixedGlyphAdvance'] ?? 0.0);
+        }
+
+        set(float $value) {
+            NativeEngine::call('ui_text_set_fixed_glyph_advance', $this->getId(), $value);
+        }
+    }
+
+    /**
      * Whether the text renders with SDF, which stays crisp at any size.
      *
      * Use it with a `.sdf-font.json` font in {@see Text::$fontPath}. Defaults to `false`.
