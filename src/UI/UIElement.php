@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lenga\Engine\UI;
 
 use Lenga\Engine\Core\NativeEngine;
+use Lenga\Engine\Exceptions\LengaRuntimeException;
 use RuntimeException;
 
 /**
@@ -147,6 +148,61 @@ abstract class UIElement
     public UIGroup $group {
         get {
             return $this->groupValue;
+        }
+    }
+
+    /**
+     * Settings that position this element's children. Assign a new value to update them.
+     *
+     * ```php
+     * $panel->layoutGroup = new UILayoutGroup(mode: UILayoutMode::Vertical, verticalSpacing: 8.0);
+     * ```
+     */
+    public UILayoutGroup $layoutGroup {
+        get => UILayoutGroup::fromState($this->readLayout('group'));
+        set(UILayoutGroup $value) {
+            $this->writeLayout('group', $value->toState());
+        }
+    }
+
+    /** Settings for this element when it is a child of a Layout Group. */
+    public UILayoutElement $layoutElement {
+        get => UILayoutElement::fromState($this->readLayout('element'));
+        set(UILayoutElement $value) {
+            $this->writeLayout('element', $value->toState());
+        }
+    }
+
+    /**
+     * The resolved rectangle in virtual canvas units before rotation.
+     *
+     * Unlike the authored Rect Transform, this includes any parent layout
+     * and the current canvas viewport. Null means the element has no bounds.
+     *
+     * @return array{x: float, y: float, width: float, height: float}|null
+     */
+    public function getLayoutBounds(): ?array
+    {
+        $bounds = NativeEngine::call('ui_element_get_layout_bounds', $this->elementId);
+
+        return \is_array($bounds) ? $bounds : null;
+    }
+
+    private function readLayout(string $part): array
+    {
+        $state = NativeEngine::call('ui_element_get_layout', $this->elementId, $part);
+        if (!\is_array($state)) {
+            throw new LengaRuntimeException("Could not read the layout {$part} for '{$this->nameValue}'.");
+        }
+
+        return $state;
+    }
+
+    private function writeLayout(string $part, array $state): void
+    {
+        $json = json_encode($state, JSON_THROW_ON_ERROR);
+        if (NativeEngine::call('ui_element_set_layout', $this->elementId, $part, $json) !== true) {
+            throw new LengaRuntimeException("Could not apply the layout {$part} for '{$this->nameValue}'.");
         }
     }
 
