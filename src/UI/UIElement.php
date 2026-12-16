@@ -299,6 +299,19 @@ abstract class UIElement
     }
 
     /**
+     * Creates a layout container inside this element's rectangle.
+     *
+     * @param string $name The new container's name.
+     * @throws RuntimeException When the element has no canvas or creation fails.
+     */
+    public function createEmpty(string $name): EmptyElement
+    {
+        $canvas = $this->getCanvas() ?? throw new RuntimeException("UI element '{$this->name}' is not attached to a canvas.");
+
+        return $canvas->createEmpty($name, $this);
+    }
+
+    /**
      * Creates a Text element as a child of this element.
      *
      * The new element is positioned inside this element's rectangle.
@@ -416,7 +429,7 @@ abstract class UIElement
      * Returns the element described by a UI lookup array, such as the `current`
      * and `previous` entries of an {@see \Lenga\Engine\Core\EventBus::UI_SELECTION_CHANGED} payload.
      *
-     * The returned object is a {@see Text}, {@see Image}, {@see Button},
+     * The returned object is an {@see EmptyElement}, {@see Text}, {@see Image}, {@see Button}, {@see Toggle},
      * {@see Slider} or {@see InputField}, matching the array's `type`. Every
      * lookup of the same element returns the same object until the engine
      * destroys the element, so listeners added to its Signals stay.
@@ -441,6 +454,7 @@ abstract class UIElement
         }
 
         return self::$objects[$id] = match ($type) {
+            'Empty' => new EmptyElement($name, $id, $canvasId),
             'Text' => new Text($name, $id, $canvasId),
             'Image' => new Image($name, $id, $canvasId),
             'Button' => new Button($name, $id, $canvasId),

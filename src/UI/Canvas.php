@@ -188,6 +188,28 @@ final class Canvas
     }
 
     /**
+     * Creates a layout container without a graphic or input target.
+     *
+     * @param string $name The name of the new container.
+     * @param UIElement|null $parent Parent on this canvas, or null for the canvas root.
+     * @throws RuntimeException When the container cannot be created.
+     */
+    public function createEmpty(string $name, ?UIElement $parent = null): EmptyElement
+    {
+        $data = NativeEngine::call('ui_canvas_create_empty', $this->canvasId, $name, $parent?->getId());
+        if (!\is_array($data) || ($data['type'] ?? null) !== 'Empty') {
+            throw new RuntimeException("Failed to create empty UI element '{$name}'.");
+        }
+
+        $element = UIElement::fromNativeLookupData($data);
+        if (!$element instanceof EmptyElement) {
+            throw new RuntimeException("Native UI element '{$name}' was not returned as Empty.");
+        }
+
+        return $element;
+    }
+
+    /**
      * Creates a Text element on this canvas.
      *
      * @param string $name The name of the new element.
