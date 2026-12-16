@@ -90,6 +90,27 @@ final class ColorTest extends TestCase
         self::assertSame(['r' => 0, 'g' => 0, 'b' => 0], Color::hsvToRgb(0.0, 100.0, -10.0));
     }
 
+    public function testFromHsvKeepsNormalizedPrecisionAndMatchesExistingByteConversion(): void
+    {
+        $color = Color::fromHsv(0.0, 100.0, 12.5, 0.25);
+
+        self::assertSame(['r' => 0.125, 'g' => 0.0, 'b' => 0.0, 'a' => 0.25], $color->toNormalizedRGBA());
+        self::assertSame(['r' => 32, 'g' => 0, 'b' => 0], Color::hsvToRgb(0.0, 100.0, 12.5));
+        self::assertSame(['r' => 32, 'g' => 0, 'b' => 0, 'a' => 64], $color->toRGBA());
+    }
+
+    public function testFromHsvWrapsHueAndClampsSaturationBrightnessAndAlpha(): void
+    {
+        self::assertSame(
+            ['r' => 0.0, 'g' => 0.0, 'b' => 1.0, 'a' => 1.0],
+            Color::fromHsv(-120.0, 150.0, 110.0, 2.0)->toNormalizedRGBA(),
+        );
+        self::assertSame(
+            ['r' => 0.0, 'g' => 0.0, 'b' => 0.0, 'a' => 0.0],
+            Color::fromHsv(480.0, -10.0, -10.0, -1.0)->toNormalizedRGBA(),
+        );
+    }
+
     public function testFromRGBAConvertsByteChannelsToNormalizedChannels(): void
     {
         $color = Color::fromRGBA(255, 128, 64, 32);

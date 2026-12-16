@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lenga\Engine\UI;
 
 use Lenga\Engine\Core\NativeEngine;
+use Lenga\Engine\Exceptions\LengaRuntimeException;
 use RuntimeException;
 
 /**
@@ -151,6 +152,61 @@ abstract class UIElement
     }
 
     /**
+     * Settings that position this element's children. Assign a new value to update them.
+     *
+     * ```php
+     * $panel->layoutGroup = new UILayoutGroup(mode: UILayoutMode::Vertical, verticalSpacing: 8.0);
+     * ```
+     */
+    public UILayoutGroup $layoutGroup {
+        get => UILayoutGroup::fromState($this->readLayout('group'));
+        set(UILayoutGroup $value) {
+            $this->writeLayout('group', $value->toState());
+        }
+    }
+
+    /** Settings for this element when it is a child of a Layout Group. */
+    public UILayoutElement $layoutElement {
+        get => UILayoutElement::fromState($this->readLayout('element'));
+        set(UILayoutElement $value) {
+            $this->writeLayout('element', $value->toState());
+        }
+    }
+
+    /**
+     * The resolved rectangle in virtual canvas units before rotation.
+     *
+     * Unlike the authored Rect Transform, this includes any parent layout
+     * and the current canvas viewport. Null means the element has no bounds.
+     *
+     * @return array{x: float, y: float, width: float, height: float}|null
+     */
+    public function getLayoutBounds(): ?array
+    {
+        $bounds = NativeEngine::call('ui_element_get_layout_bounds', $this->elementId);
+
+        return \is_array($bounds) ? $bounds : null;
+    }
+
+    private function readLayout(string $part): array
+    {
+        $state = NativeEngine::call('ui_element_get_layout', $this->elementId, $part);
+        if (!\is_array($state)) {
+            throw new LengaRuntimeException("Could not read the layout {$part} for '{$this->nameValue}'.");
+        }
+
+        return $state;
+    }
+
+    private function writeLayout(string $part, array $state): void
+    {
+        $json = json_encode($state, JSON_THROW_ON_ERROR);
+        if (NativeEngine::call('ui_element_set_layout', $this->elementId, $part, $json) !== true) {
+            throw new LengaRuntimeException("Could not apply the layout {$part} for '{$this->nameValue}'.");
+        }
+    }
+
+    /**
      * Whether the element takes input now.
      *
      * True for a {@see Button}, {@see Toggle}, {@see Slider} or {@see InputField}
@@ -240,6 +296,19 @@ abstract class UIElement
             static fn (array $item): UIElement => self::fromNativeLookupData($item),
             $data,
         ));
+    }
+
+    /**
+     * Creates a layout container inside this element's rectangle.
+     *
+     * @param string $name The new container's name.
+     * @throws RuntimeException When the element has no canvas or creation fails.
+     */
+    public function createEmpty(string $name): EmptyElement
+    {
+        $canvas = $this->getCanvas() ?? throw new RuntimeException("UI element '{$this->name}' is not attached to a canvas.");
+
+        return $canvas->createEmpty($name, $this);
     }
 
     /**
@@ -360,7 +429,7 @@ abstract class UIElement
      * Returns the element described by a UI lookup array, such as the `current`
      * and `previous` entries of an {@see \Lenga\Engine\Core\EventBus::UI_SELECTION_CHANGED} payload.
      *
-     * The returned object is a {@see Text}, {@see Image}, {@see Button},
+     * The returned object is an {@see EmptyElement}, {@see Text}, {@see Image}, {@see Button}, {@see Toggle},
      * {@see Slider} or {@see InputField}, matching the array's `type`. Every
      * lookup of the same element returns the same object until the engine
      * destroys the element, so listeners added to its Signals stay.
@@ -385,6 +454,7 @@ abstract class UIElement
         }
 
         return self::$objects[$id] = match ($type) {
+            'Empty' => new EmptyElement($name, $id, $canvasId),
             'Text' => new Text($name, $id, $canvasId),
             'Image' => new Image($name, $id, $canvasId),
             'Button' => new Button($name, $id, $canvasId),
@@ -514,6 +584,10 @@ abstract class UIElement
      *     fontSize?: float,
      *     fontPath?: string,
      *     letterSpacing?: float,
+     *     fixedGlyphAdvance?: float,
+     *     labelAlignment?: string,
+     *     labelPaddingLeft?: float,
+     *     labelPaddingRight?: float,
      *     outlineColor?: array{r?: int, g?: int, b?: int, a?: int},
      *     outlineDistance?: array{x?: float, y?: float},
      *     useSdf?: bool,
@@ -592,6 +666,10 @@ abstract class UIElement
          *     fontSize?: float,
          *     fontPath?: string,
          *     letterSpacing?: float,
+         *     fixedGlyphAdvance?: float,
+         *     labelAlignment?: string,
+         *     labelPaddingLeft?: float,
+         *     labelPaddingRight?: float,
          *     outlineColor?: array{r?: int, g?: int, b?: int, a?: int},
          *     outlineDistance?: array{x?: float, y?: float},
          *     useSdf?: bool,

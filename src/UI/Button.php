@@ -6,6 +6,7 @@ namespace Lenga\Engine\UI;
 
 use Lenga\Engine\Core\Color;
 use Lenga\Engine\Core\NativeEngine;
+use Lenga\Engine\Enumerations\ButtonLabelAlignment;
 use Lenga\Engine\Internal\ColorBridge;
 use function max;
 
@@ -92,6 +93,36 @@ final class Button extends UIElement
 
         set(float $value) {
             NativeEngine::call('ui_button_set_letter_spacing', $this->getId(), $value);
+        }
+    }
+
+    /** Horizontal placement of the label within its padding. Defaults to Center. */
+    public ButtonLabelAlignment $labelAlignment {
+        get {
+            return ButtonLabelAlignment::tryFrom((string) ($this->getState()['labelAlignment'] ?? ''))
+                ?? ButtonLabelAlignment::Center;
+        }
+
+        set(ButtonLabelAlignment $value) {
+            NativeEngine::call('ui_button_set_label_alignment', $this->getId(), $value->value);
+        }
+    }
+
+    /** Space in canvas units between the left edge and the label area. Defaults to 0. */
+    public float $labelPaddingLeft {
+        get => (float) ($this->getState()['labelPaddingLeft'] ?? 0.0);
+
+        set(float $value) {
+            NativeEngine::call('ui_button_set_label_padding_left', $this->getId(), $value);
+        }
+    }
+
+    /** Space in canvas units between the label area and the right edge. Defaults to 0. */
+    public float $labelPaddingRight {
+        get => (float) ($this->getState()['labelPaddingRight'] ?? 0.0);
+
+        set(float $value) {
+            NativeEngine::call('ui_button_set_label_padding_right', $this->getId(), $value);
         }
     }
 

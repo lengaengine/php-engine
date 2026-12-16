@@ -257,6 +257,33 @@ final class Color implements Stringable
      */
     public static function hsvToRgb(float $h, float $s, float $v): array
     {
+        [$red, $green, $blue] = self::normalizedRgbFromHsv($h, $s, $v);
+
+        return [
+            'r' => self::unitToByte($red),
+            'g' => self::unitToByte($green),
+            'b' => self::unitToByte($blue),
+        ];
+    }
+
+    /**
+     * Creates a color from HSV values without rounding the RGB channels to bytes.
+     *
+     * @param float $hue Hue in degrees. Values outside 0 to 360 wrap around.
+     * @param float $saturation Saturation as a percentage, clamped to 0 through 100.
+     * @param float $value Brightness as a percentage, clamped to 0 through 100.
+     * @param float $alpha Opacity from 0.0 (transparent) to 1.0 (opaque).
+     */
+    public static function fromHsv(float $hue, float $saturation, float $value, float $alpha = self::MAX_VALUE): self
+    {
+        [$red, $green, $blue] = self::normalizedRgbFromHsv($hue, $saturation, $value);
+
+        return new self($red, $green, $blue, $alpha);
+    }
+
+    /** @return array{float, float, float} */
+    private static function normalizedRgbFromHsv(float $h, float $s, float $v): array
+    {
         $hue = self::normalizeHue($h);
         $saturation = MathUtil::clamp($s, 0.0, 100.0) / 100.0;
         $value = MathUtil::clamp($v, 0.0, 100.0) / 100.0;
@@ -273,11 +300,7 @@ final class Color implements Stringable
             default => [$chroma, 0.0, $x],
         };
 
-        return [
-            'r' => self::unitToByte($red + $m),
-            'g' => self::unitToByte($green + $m),
-            'b' => self::unitToByte($blue + $m),
-        ];
+        return [$red + $m, $green + $m, $blue + $m];
     }
 
     /**
