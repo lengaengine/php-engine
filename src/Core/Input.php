@@ -6,6 +6,7 @@ namespace Lenga\Engine\Core;
 
 use Lenga\Engine\Enumerations\GamepadAxis;
 use Lenga\Engine\Enumerations\GamepadButton;
+use Lenga\Engine\Enumerations\InputDevice;
 use Lenga\Engine\Enumerations\KeyCode;
 use Lenga\Engine\Enumerations\MouseButton;
 use OutOfBoundsException;
@@ -103,6 +104,48 @@ final class Input
         }
 
         return (float) $value;
+    }
+
+    /**
+     * Returns the kind of device the player used most recently: the keyboard
+     * and mouse, a controller or a touch screen.
+     *
+     * A key, a mouse button, a controller button, a stick pushed past half way
+     * or a new touch makes its device the last used. Until the player uses
+     * one, it is the keyboard and mouse.
+     */
+    public static function getLastUsedDevice(): InputDevice
+    {
+        return InputDevice::tryFrom((int) NativeEngine::call('input_last_used_device')) ?? InputDevice::KEYBOARD_MOUSE;
+    }
+
+    /**
+     * Returns the name players see for the control bound to an input axis,
+     * such as `Space`, `Left Shift`, `A` or `RT`, so prompts can name it.
+     *
+     * It names the axis's first binding on the device: the one the player used
+     * last unless you pass another. Controller buttons are named as on a
+     * standard controller.
+     *
+     * ```php
+     * $prompt->text = 'PRESS ' . strtoupper(Input::getBindingDisplayName('Fire'));
+     * $back = Input::getBindingDisplayName('Horizontal', direction: -1.0);
+     * ```
+     *
+     * @param string $axis The name of the input axis, as in Project Settings > Input.
+     * @param InputDevice|null $device The device to name the control on, or null for the one the player used last.
+     * @param float $direction Below 0 names a control that pushes the axis negative, such as Left for Horizontal; above 0 a positive one; 0 the first of either. A stick counts both ways.
+     * @return string The control's name, or an empty string when the axis has no binding on the device.
+     */
+    public static function getBindingDisplayName(
+        string $axis,
+        ?InputDevice $device = null,
+        float $direction = 0.0,
+    ): string {
+        $device ??= self::getLastUsedDevice();
+        $name = NativeEngine::call('input_binding_display_name', $axis, $device->value, $direction);
+
+        return is_string($name) ? $name : '';
     }
 
     /**
