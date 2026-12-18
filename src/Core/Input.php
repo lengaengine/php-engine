@@ -149,6 +149,39 @@ final class Input
     }
 
     /**
+     * Returns an icon of the control bound to an input axis, ready to put in
+     * the text of a Text, Button or Toggle: the key on a keyboard, or the
+     * button or stick on a controller, as the player sees it.
+     *
+     * It shows the control {@see getBindingDisplayName()} names, picked the
+     * same way. The icons show an Xbox controller's buttons and a keyboard's
+     * keys. Text draws an icon as tall as its tallest letters, standing on
+     * the line with them.
+     * When the control has no icon of its own, such as a key the icons don't
+     * cover, the result is an empty string: show the name instead.
+     *
+     * ```php
+     * $icon = Input::getBindingIcon('Fire');
+     * $prompt->text = 'PRESS ' . ($icon !== '' ? $icon : Input::getBindingDisplayName('Fire')) . ' TO FIRE';
+     * ```
+     *
+     * @param string $axis The name of the input axis, as in Project Settings > Input.
+     * @param InputDevice|null $device The device to show the control of, or null for the one the player used last.
+     * @param float $direction Below 0 shows a control that pushes the axis negative, above 0 a positive one, 0 the whole axis, as for {@see getBindingDisplayName()}.
+     * @return string The icon, written as text shows it, or an empty string when the control has no icon.
+     */
+    public static function getBindingIcon(
+        string $axis,
+        ?InputDevice $device = null,
+        float $direction = 0.0,
+    ): string {
+        $device ??= self::getLastUsedDevice();
+        $icon = NativeEngine::call('input_binding_icon', $axis, $device->value, $direction);
+
+        return is_string($icon) ? $icon : '';
+    }
+
+    /**
      * Checks if the specified key is currently pressed.
      *
      * @param int|string|KeyCode $key A {@see KeyCode} case, a key name such as `'W'`, `'Space'` or `'Left Shift'`, or a raw key code.
