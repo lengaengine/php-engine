@@ -29,6 +29,20 @@ use Lenga\Engine\Internal\ColorBridge;
  * `.sdf-font.json` asset from a `.ttf` or `.otf` font in the editor, assign it
  * to {@see Text::$fontPath} and set {@see Text::$useSdf}.
  *
+ * To give many labels one look, assign a Text Style asset (`.text-style.json`)
+ * to {@see Text::$stylePath}. Each look property, such as {@see Text::$fontSize}
+ * or {@see Text::$color}, reads the value the text is drawn with: its own
+ * value when it sets one, its style's otherwise, then the project's Default
+ * Text Style from Project Settings. Assigning a look property makes that value
+ * the text's own; {@see Text::revertToStyle()} gives every value back to the
+ * style:
+ *
+ * ```php
+ * $this->title->stylePath = 'Assets/UI/Heading.text-style.json';
+ * $this->title->color = Color::red(); // The title keeps its style's other values.
+ * $this->title->revertToStyle();      // The colour comes from the style again.
+ * ```
+ *
  * To fit text of unknown length, such as a player's name, set
  * {@see Text::$overflow} to end a long line with "…", and read
  * {@see Text::$renderedWidth} to place something right after it:
@@ -55,6 +69,55 @@ final class Text extends UIElement
         set(string $value) {
             NativeEngine::call('ui_text_set_text', $this->getId(), $value);
         }
+    }
+
+    /**
+     * Project-relative path to the Text Style asset the text takes its look
+     * from, such as `Assets/UI/Heading.text-style.json`.
+     *
+     * Assigning a style replaces the values the text set itself: every look
+     * property then reads the style's value. An empty string uses the project's
+     * Default Text Style, or the built-in look when the project has none.
+     * Defaults to an empty string.
+     */
+    public string $stylePath {
+        get {
+            return (string) ($this->getState()['stylePath'] ?? '');
+        }
+
+        set(string $value) {
+            NativeEngine::call('ui_text_set_style_path', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * The smallest size, in screen pixels, the text is drawn and measured at
+     * when the canvas scales it down for a smaller window.
+     *
+     * The text is drawn at the larger of {@see Text::$fontSize} scaled by the
+     * canvas and this size, so small labels stay readable in a small window.
+     * `0.0` lets the text scale freely. Negative values are stored as `0.0`.
+     * Defaults to `0.0`.
+     */
+    public float $minimumScreenSize {
+        get {
+            return (float) ($this->getState()['minimumScreenSize'] ?? 0.0);
+        }
+
+        set(float $value) {
+            NativeEngine::call('ui_text_set_minimum_screen_size', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * Gives every look value the text set itself back to its style.
+     *
+     * Afterwards each look property reads the value of {@see Text::$stylePath},
+     * the styles it is based on, or the project's Default Text Style.
+     */
+    public function revertToStyle(): void
+    {
+        NativeEngine::call('ui_text_revert_to_style', $this->getId());
     }
 
     /**

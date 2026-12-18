@@ -33,6 +33,16 @@ All notable changes to `lenga/engine` will be documented in this file.
 - The Scene view selects a LineRenderer2D by the line it draws, so clicking beside a diagonal or bent line no longer selects it. The faint outline the Scene view drew around a LineRenderer2D is gone; it draws the line as the game does.
 - A LineRenderer2D with more than two points is lit at the centre of its bounds. A two-point line is lit at its midpoint, as before.
 
+### Changed
+
+- The look properties of `Text` read the values the text is drawn with: its own value when it sets one, otherwise its Text Style's, the styles that style is based on, then the project's Default Text Style. This covers `$fontPath`, `$useSdf`, `$fontSize`, `$color`, `$letterSpacing`, `$bold`, `$italic`, `$underline`, `$letterCase`, `$sdfOutlineWidth`, `$sdfSoftness`, `getOutlineTint()`, `getOutlineColor()` and `getOutlineDistance()`, and `measure()` and the measured sizes use them too. Assigning one of these properties makes that value the text's own, over its style.
+- A `Text` made with `Canvas::createText()` sets none of its look itself, so it takes the project's Default Text Style when Project Settings names one. With no Default Text Style it looks as before. A Text saved in a scene before Text Styles existed keeps every value it had.
+
+### Added
+
+- `Text::$stylePath` assigns a Text Style asset (`.text-style.json`) that gives many labels one look: font, size, colour, letter spacing, bold, italic, underline, letter case, outline, SDF settings and a minimum screen size. Assigning a style replaces the values the text set itself. `Text::revertToStyle()` gives every value the text set itself back to its style.
+- `Text::$minimumScreenSize` keeps small text readable in a small window: the text is drawn and measured at no less than this many screen pixels after the canvas scales it. `0.0`, the default, lets it scale freely.
+
 ## 0.11.0
 
 ### Removed

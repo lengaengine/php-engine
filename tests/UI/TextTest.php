@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace {
     require_once __DIR__ . '/NativeUiTestDoubles.php';
 
-    lenga_ui_test_declare_setters('text', ['overflow', 'alignment', 'bold', 'italic', 'underline', 'letter_case', 'letter_spacing', 'fixed_glyph_advance']);
+    lenga_ui_test_declare_setters('text', ['overflow', 'alignment', 'bold', 'italic', 'underline', 'letter_case', 'letter_spacing', 'fixed_glyph_advance', 'style_path', 'minimum_screen_size']);
+
+    function lenga_internal_ui_text_revert_to_style(int $elementId): bool
+    {
+        return lenga_ui_test_record('revert_to_style', $elementId);
+    }
 
     /**
      * @return array{x: float, y: float}|false
@@ -211,6 +216,42 @@ namespace Lenga\Engine\Tests\UI {
 
             self::assertSame(
                 [['fixed_glyph_advance', 12, 0.65], ['fixed_glyph_advance', 12, 0.0]],
+                $GLOBALS['lenga_ui_test_state']['calls'],
+            );
+        }
+
+        public function testATextWithNoStyleReadsAnEmptyStylePathAndNoMinimumSize(): void
+        {
+            $text = $this->makeText();
+
+            self::assertSame('', $text->stylePath);
+            self::assertSame(0.0, $text->minimumScreenSize);
+        }
+
+        public function testStyleValuesReadTheEngineState(): void
+        {
+            $text = $this->makeText(['stylePath' => 'Assets/UI/Heading.text-style.json', 'minimumScreenSize' => 14.0]);
+
+            self::assertSame('Assets/UI/Heading.text-style.json', $text->stylePath);
+            self::assertSame(14.0, $text->minimumScreenSize);
+        }
+
+        public function testAssigningAStyleAndRevertingToItUseTheEngine(): void
+        {
+            $text = $this->makeText();
+
+            $text->stylePath = 'Assets/UI/Heading.text-style.json';
+            $text->minimumScreenSize = 12.0;
+            $text->revertToStyle();
+            $text->stylePath = '';
+
+            self::assertSame(
+                [
+                    ['style_path', 12, 'Assets/UI/Heading.text-style.json'],
+                    ['minimum_screen_size', 12, 12.0],
+                    ['revert_to_style', 12],
+                    ['style_path', 12, ''],
+                ],
                 $GLOBALS['lenga_ui_test_state']['calls'],
             );
         }
