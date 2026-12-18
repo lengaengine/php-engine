@@ -8,6 +8,13 @@ All notable changes to `lenga/engine` will be documented in this file.
 
 - `Image::$scaleMode` and the `ImageScaleMode` enum choose how an Image fits its sprite into its rectangle. `ImageScaleMode::Stretch`, the default, fills the rectangle with the whole sprite, as every Image did before. `ImageScaleMode::Fit` shows the whole sprite at its own shape, centred, with empty space on two sides. `ImageScaleMode::Cover` fills the rectangle at the sprite's own shape, centred, and cuts off the sprite's edges on two sides; use it for full-screen backgrounds. Scenes saved without a scale mode load as Stretch.
 
+### Changed
+
+- A material assigned to a 2D renderer through `Renderer::$material` or `Renderer::$materials` draws with its Surface Options, including its blending. Sprite, shape, line, trail and tilemap renderers draw Additive, Premultiply and Multiply materials with that blending, and an Additive material's glow feeds bloom. Before, 2D renderers took only their material's colour and always drew with alpha blending.
+- 2D renderers with the default sprite material write the target's alpha as URP's sprite shader does: coverage plus what is behind it times one minus the coverage. Colour is unchanged.
+- Under a 3D or perspective camera, 2D renderers with the default sprite material no longer write depth and draw both faces, as URP's default sprite material does.
+- A Trail Renderer's material slots are saved with its scene or prefab. Under a 3D camera a trail no longer draws each quad twice, so a half-transparent trail no longer looks twice as opaque.
+
 ## 0.11.0
 
 ### Removed
