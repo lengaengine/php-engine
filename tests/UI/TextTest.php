@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace {
     require_once __DIR__ . '/NativeUiTestDoubles.php';
 
-    lenga_ui_test_declare_setters('text', ['overflow', 'alignment', 'bold', 'italic', 'underline', 'letter_case', 'letter_spacing', 'fixed_glyph_advance', 'style_path', 'minimum_screen_size']);
+    lenga_ui_test_declare_setters('text', ['overflow', 'alignment', 'bold', 'italic', 'underline', 'letter_case', 'letter_spacing', 'fixed_glyph_advance', 'style_path', 'minimum_screen_size', 'vertical_alignment']);
 
     function lenga_internal_ui_text_revert_to_style(int $elementId): bool
     {
@@ -31,6 +31,7 @@ namespace Lenga\Engine\Tests\UI {
     use Lenga\Engine\Enumerations\TextAlignment;
     use Lenga\Engine\Enumerations\TextLetterCase;
     use Lenga\Engine\Enumerations\TextOverflow;
+    use Lenga\Engine\Enumerations\TextVerticalAlignment;
     use Lenga\Engine\UI\Text;
     use Lenga\Engine\UI\UIElement;
     use PHPUnit\Framework\TestCase;
@@ -234,6 +235,44 @@ namespace Lenga\Engine\Tests\UI {
 
             self::assertSame('Assets/UI/Heading.text-style.json', $text->stylePath);
             self::assertSame(14.0, $text->minimumScreenSize);
+        }
+
+        public function testVerticalAlignmentDefaultsToTop(): void
+        {
+            self::assertSame(TextVerticalAlignment::Top, $this->makeText()->verticalAlignment);
+        }
+
+        public function testVerticalAlignmentReadsTheResolvedEngineValue(): void
+        {
+            self::assertSame(
+                TextVerticalAlignment::Middle,
+                $this->makeText(['verticalAlignment' => 'middle'])->verticalAlignment,
+            );
+            self::assertSame(
+                TextVerticalAlignment::Bottom,
+                $this->makeText(['verticalAlignment' => 'bottom'])->verticalAlignment,
+            );
+            self::assertSame(
+                TextVerticalAlignment::Top,
+                $this->makeText(['verticalAlignment' => 'center'])->verticalAlignment,
+            );
+        }
+
+        public function testAssigningVerticalAlignmentUsesTheEngine(): void
+        {
+            $text = $this->makeText();
+            $text->verticalAlignment = TextVerticalAlignment::Middle;
+            $text->verticalAlignment = TextVerticalAlignment::Bottom;
+            $text->revertToStyle();
+
+            self::assertSame(
+                [
+                    ['vertical_alignment', 12, 'middle'],
+                    ['vertical_alignment', 12, 'bottom'],
+                    ['revert_to_style', 12],
+                ],
+                $GLOBALS['lenga_ui_test_state']['calls'],
+            );
         }
 
         public function testAssigningAStyleAndRevertingToItUseTheEngine(): void

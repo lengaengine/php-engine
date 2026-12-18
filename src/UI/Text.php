@@ -10,6 +10,7 @@ use Lenga\Engine\Core\Vector2;
 use Lenga\Engine\Enumerations\TextAlignment;
 use Lenga\Engine\Enumerations\TextLetterCase;
 use Lenga\Engine\Enumerations\TextOverflow;
+use Lenga\Engine\Enumerations\TextVerticalAlignment;
 use Lenga\Engine\Internal\ColorBridge;
 
 /**
@@ -132,6 +133,29 @@ final class Text extends UIElement
 
         set(TextAlignment $value) {
             NativeEngine::call('ui_text_set_alignment', $this->getId(), $value->value);
+        }
+    }
+
+    /**
+     * Where the block of lines sits up and down the rect: at the top, in the
+     * middle or at the bottom.
+     *
+     * Use {@see TextVerticalAlignment::Middle} to centre a label in a panel
+     * or bar whatever its font size or number of lines. The block is never
+     * cut to the rect: a taller block runs down past the bottom with `Top`,
+     * past both edges with `Middle` and up past the top with `Bottom`.
+     * A look property: its Text Style can set it.
+     *
+     * Defaults to `TextVerticalAlignment::Top`.
+     */
+    public TextVerticalAlignment $verticalAlignment {
+        get {
+            return TextVerticalAlignment::tryFrom((string) ($this->getState()['verticalAlignment'] ?? ''))
+                ?? TextVerticalAlignment::Top;
+        }
+
+        set(TextVerticalAlignment $value) {
+            NativeEngine::call('ui_text_set_vertical_alignment', $this->getId(), $value->value);
         }
     }
 

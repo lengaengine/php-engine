@@ -35,12 +35,13 @@ All notable changes to `lenga/engine` will be documented in this file.
 
 ### Changed
 
-- The look properties of `Text` read the values the text is drawn with: its own value when it sets one, otherwise its Text Style's, the styles that style is based on, then the project's Default Text Style. This covers `$fontPath`, `$useSdf`, `$fontSize`, `$color`, `$letterSpacing`, `$bold`, `$italic`, `$underline`, `$letterCase`, `$sdfOutlineWidth`, `$sdfSoftness`, `getOutlineTint()`, `getOutlineColor()` and `getOutlineDistance()`, and `measure()` and the measured sizes use them too. Assigning one of these properties makes that value the text's own, over its style.
+- The look properties of `Text` read the values the text is drawn with: its own value when it sets one, otherwise its Text Style's, the styles that style is based on, then the project's Default Text Style. This covers `$fontPath`, `$useSdf`, `$fontSize`, `$color`, `$letterSpacing`, `$bold`, `$italic`, `$underline`, `$letterCase`, `$sdfOutlineWidth`, `$sdfSoftness`, `$verticalAlignment`, `getOutlineTint()`, `getOutlineColor()` and `getOutlineDistance()`, and `measure()` and the measured sizes use them too. Assigning one of these properties makes that value the text's own, over its style.
 - A `Text` made with `Canvas::createText()` sets none of its look itself, so it takes the project's Default Text Style when Project Settings names one. With no Default Text Style it looks as before. A Text saved in a scene before Text Styles existed keeps every value it had.
 
 ### Added
 
-- `Text::$stylePath` assigns a Text Style asset (`.text-style.json`) that gives many labels one look: font, size, colour, letter spacing, bold, italic, underline, letter case, outline, SDF settings and a minimum screen size. Assigning a style replaces the values the text set itself. `Text::revertToStyle()` gives every value the text set itself back to its style.
+- `Text::$stylePath` assigns a Text Style asset (`.text-style.json`) that gives many labels one look: font, size, colour, letter spacing, bold, italic, underline, letter case, outline, SDF settings, a minimum screen size and vertical alignment. Assigning a style replaces the values the text set itself. `Text::revertToStyle()` gives every value the text set itself back to its style.
+- `Text::$verticalAlignment` places the block of lines at the top, in the middle or at the bottom of the text's rect, with the new `TextVerticalAlignment` enum. A Text Style can set it, like the other look properties. `TextVerticalAlignment::Top`, the default, is where text has always been drawn.
 - `Text::$minimumScreenSize` keeps small text readable in a small window: the text is drawn and measured at no less than this many screen pixels after the canvas scales it. `0.0`, the default, lets it scale freely.
 
 ## 0.11.0
