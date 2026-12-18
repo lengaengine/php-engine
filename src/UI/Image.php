@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Lenga\Engine\UI;
 
+use Lenga\Engine\Attributes\Tooltip;
 use Lenga\Engine\Core\Color;
 use Lenga\Engine\Core\NativeEngine;
+use Lenga\Engine\Enumerations\ImageScaleMode;
 use Lenga\Engine\Internal\ColorBridge;
 
 /**
@@ -13,7 +15,12 @@ use Lenga\Engine\Internal\ColorBridge;
  *
  * It inherits layout, visibility and hierarchy from {@see UIElement}. Change
  * {@see Image::$color} to tint or fade it, or tween it with
- * {@see \Lenga\Engine\Tweening\Tween::uiColorTo()}.
+ * {@see \Lenga\Engine\Tweening\Tween::uiColorTo()}. {@see Image::$scaleMode}
+ * decides how the sprite fits the element's rectangle:
+ *
+ * ```php
+ * $this->background->scaleMode = ImageScaleMode::Cover;
+ * ```
  */
 final class Image extends UIElement
 {
@@ -25,9 +32,9 @@ final class Image extends UIElement
     /**
      * Project-relative path to the image file the element draws, such as `Assets/Sprites/UI/Heart.png`.
      *
-     * The image is stretched to fill the element's rectangle. When the path is
-     * empty or the file cannot be loaded, the element draws a rectangle in
-     * {@see Image::$color} instead. Defaults to an empty string.
+     * The image fits the element's rectangle as {@see Image::$scaleMode} says.
+     * When the path is empty or the file cannot be loaded, the element draws a
+     * rectangle in {@see Image::$color} instead. Defaults to an empty string.
      */
     public string $spritePath {
         get {
@@ -36,6 +43,29 @@ final class Image extends UIElement
 
         set(string $value) {
             NativeEngine::call('ui_image_set_sprite_path', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * How the sprite fits the element's rectangle when their shapes differ.
+     *
+     * {@see ImageScaleMode::Stretch} fills the rectangle with the whole sprite
+     * and may squash or stretch it. {@see ImageScaleMode::Fit} shows the whole
+     * sprite at its own shape, centred, with empty space on two sides.
+     * {@see ImageScaleMode::Cover} fills the rectangle at the sprite's own
+     * shape, centred, and cuts off the sprite's edges on two sides; use it for
+     * full-screen backgrounds that must fill any window. The rectangle itself
+     * does not change, so layout and clicks are the same in every mode.
+     * Defaults to {@see ImageScaleMode::Stretch}.
+     */
+    #[Tooltip('How the sprite fits this rectangle. Stretch fills it and may distort the sprite. Fit shows the whole sprite with empty space on two sides. Cover fills it and cuts off the sprite\'s edges, for full-screen backgrounds.')]
+    public ImageScaleMode $scaleMode {
+        get {
+            return ImageScaleMode::tryFrom((string) ($this->getState()['scaleMode'] ?? '')) ?? ImageScaleMode::Stretch;
+        }
+
+        set(ImageScaleMode $value) {
+            NativeEngine::call('ui_image_set_scale_mode', $this->getId(), $value->value);
         }
     }
 
