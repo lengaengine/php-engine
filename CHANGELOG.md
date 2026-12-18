@@ -23,6 +23,16 @@ All notable changes to `lenga/engine` will be documented in this file.
 
 - `Canvas::$navigationWrap` chooses what keyboard and gamepad navigation does when nothing lies in the pressed direction: `NavigationWrap::Wrap` (the default) moves to the far end of the column or row, and `NavigationWrap::Stop` stays. `Button::$navigationWrap` lets one button choose its own with `ButtonNavigationWrap::Wrap` or `ButtonNavigationWrap::Stop`; `ButtonNavigationWrap::Inherit`, the default, follows its canvas. Both are in `Lenga\Engine\Enumerations` and in the Inspector as Navigation Wrap.
 
+- `LineRenderer2D` draws a line through any number of points. Scripts set the points with `LineRenderer2D::$positions`, `setPositions()` (every point in one call, for lines that change shape each frame) and `setPosition()`, and read `positionCount`. Corners are mitred; a corner tighter than 60 degrees is cut flat.
+- `LineRenderer2D::$useWorldSpace`, `$startWidth`, `$endWidth`, `$startColor` and `$endColor`. Width and colour blend from the first point to the last. With `useWorldSpace` the points are world positions and the GameObject's Transform does not move them.
+- `LineRenderer2D::$texturePath`, `$textureMode` and `$textureOffset`. The `LineTextureMode` enum in `Lenga\Engine\Enumerations` has `Stretch`, which draws the texture once from end to end and clamps at its edges, and `Tile`, which repeats it along the line in proportion to the line's width. Changing `textureOffset` every frame scrolls the texture.
+
+### Changed
+
+- A LineRenderer2D saves its points as `positions` and its width as `startWidth` and `endWidth`. Scenes and prefabs with `start`, `end` and `thickness` load into the new fields and draw as before; they are saved with the new fields.
+- The Scene view selects a LineRenderer2D by the line it draws, so clicking beside a diagonal or bent line no longer selects it. The faint outline the Scene view drew around a LineRenderer2D is gone; it draws the line as the game does.
+- A LineRenderer2D with more than two points is lit at the centre of its bounds. A two-point line is lit at its midpoint, as before.
+
 ## 0.11.0
 
 ### Removed
