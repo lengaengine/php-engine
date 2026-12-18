@@ -43,11 +43,12 @@ final class SceneManager
      * Lenga checks the scene straight away and switches to it at the end of the
      * frame. Code after this call still runs in the current scene.
      *
-     * Pass a fade time to cover the change: the screen fades to black over
-     * that many seconds, the next scene loads while the screen is black, and
-     * it fades in over the same time. The fade runs in real time, so it also
-     * plays while the game is paused. Without a fade the next scene appears
-     * straight away.
+     * Pass a fade time to cover the change: the screen fades to black and
+     * the game's sound fades out over that many seconds, the next scene loads
+     * while the screen is black and silent, and its picture and sound fade in
+     * over the same time. The fade runs in real time, so it also plays while
+     * the game is paused. Without a fade the next scene appears, and its
+     * sound starts, straight away.
      *
      * ```php
      * SceneManager::loadScene('Level1');
@@ -56,7 +57,7 @@ final class SceneManager
      * ```
      *
      * @param string $sceneNameOrPath A scene name from Scenes in Build, such as `Level1`, or a project-relative scene path.
-     * @param float $fadeSeconds Seconds to fade out, and again to fade in. 0 switches without a fade.
+     * @param float $fadeSeconds Seconds to fade the picture and sound out, and again to fade them in. 0 switches without a fade.
      * @throws RuntimeException When the scene cannot be found, is not enabled in Scenes in Build, or fails validation. Use {@see SceneManager::tryLoadScene()} to handle that case without an exception.
      */
     public static function loadScene(string $sceneNameOrPath, float $fadeSeconds = 0.0): void
