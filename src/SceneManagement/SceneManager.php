@@ -43,17 +43,25 @@ final class SceneManager
      * Lenga checks the scene straight away and switches to it at the end of the
      * frame. Code after this call still runs in the current scene.
      *
+     * Pass a fade time to cover the change: the screen fades to black over
+     * that many seconds, the next scene loads while the screen is black, and
+     * it fades in over the same time. The fade runs in real time, so it also
+     * plays while the game is paused. Without a fade the next scene appears
+     * straight away.
+     *
      * ```php
      * SceneManager::loadScene('Level1');
      * SceneManager::loadScene('Assets/Scenes/Level1.scene.json');
+     * SceneManager::loadScene('Level2', fadeSeconds: 0.3);
      * ```
      *
      * @param string $sceneNameOrPath A scene name from Scenes in Build, such as `Level1`, or a project-relative scene path.
+     * @param float $fadeSeconds Seconds to fade out, and again to fade in. 0 switches without a fade.
      * @throws RuntimeException When the scene cannot be found, is not enabled in Scenes in Build, or fails validation. Use {@see SceneManager::tryLoadScene()} to handle that case without an exception.
      */
-    public static function loadScene(string $sceneNameOrPath): void
+    public static function loadScene(string $sceneNameOrPath, float $fadeSeconds = 0.0): void
     {
-        if (!self::tryLoadScene($sceneNameOrPath)) {
+        if (!self::tryLoadScene($sceneNameOrPath, $fadeSeconds)) {
             throw new RuntimeException(
                 "Failed to load scene '$sceneNameOrPath'. Make sure it exists and is enabled in Build Settings.",
             );
@@ -67,11 +75,12 @@ final class SceneManager
      * false, Lenga logs a warning that explains why.
      *
      * @param string $sceneNameOrPath A scene name from Scenes in Build, such as `Level1`, or a project-relative scene path.
+     * @param float $fadeSeconds Seconds to fade out, and again to fade in, as {@see SceneManager::loadScene()} describes. 0 switches without a fade.
      * @return bool True when the scene will load at the end of the frame; false when it cannot be found, is not enabled in Scenes in Build, or fails validation.
      */
-    public static function tryLoadScene(string $sceneNameOrPath): bool
+    public static function tryLoadScene(string $sceneNameOrPath, float $fadeSeconds = 0.0): bool
     {
-        return NativeEngine::call('scene_load', $sceneNameOrPath);
+        return NativeEngine::call('scene_load', $sceneNameOrPath, $fadeSeconds);
     }
 
     /**
