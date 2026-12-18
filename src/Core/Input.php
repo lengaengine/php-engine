@@ -134,7 +134,7 @@ final class Input
      *
      * @param string $axis The name of the input axis, as in Project Settings > Input.
      * @param InputDevice|null $device The device to name the control on, or null for the one the player used last.
-     * @param float $direction Below 0 names a control that pushes the axis negative, such as Left for Horizontal; above 0 a positive one; 0 the first of either. A stick counts both ways.
+     * @param float $direction Below 0 names a control that pushes the axis negative, such as Left for Horizontal; above 0 a positive one; 0 the whole axis, where a stick that drives it both ways comes before a button that drives one way.
      * @return string The control's name, or an empty string when the axis has no binding on the device.
      */
     public static function getBindingDisplayName(
