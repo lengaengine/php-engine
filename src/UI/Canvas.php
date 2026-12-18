@@ -23,10 +23,11 @@ use RuntimeException;
  * $scoreLabel = $hud?->findTextByName('Score Label');
  * ```
  *
- * {@see Canvas::$scaleMode} decides how the layout fits the screen. By default
- * elements are laid out at {@see Canvas::$referenceResolution}, and the canvas
- * scales that layout to fit the screen. The canvas also tracks the selected
- * element used for keyboard and gamepad navigation.
+ * A canvas covers the whole game window. {@see Canvas::$scaleMode} decides how
+ * large its elements are drawn. By default the canvas compares the window with
+ * {@see Canvas::$referenceResolution} and grows or shrinks every element with
+ * the window. The canvas also tracks the selected element used for keyboard
+ * and gamepad navigation.
  */
 final class Canvas
 {
@@ -105,10 +106,11 @@ final class Canvas
     /**
      * How the canvas fits its layout to the screen.
      *
-     * With {@see CanvasScaleMode::ScaleWithScreenSize} the layout is made for
-     * {@see Canvas::$referenceResolution} and grows or shrinks with the screen.
-     * With {@see CanvasScaleMode::ConstantPixelSize} elements keep their size and
-     * the canvas is as large as the screen. Defaults to {@see CanvasScaleMode::ScaleWithScreenSize}.
+     * In both modes the canvas covers the whole screen.
+     * With {@see CanvasScaleMode::ScaleWithScreenSize} elements grow or shrink with the
+     * screen, compared with {@see Canvas::$referenceResolution}.
+     * With {@see CanvasScaleMode::ConstantPixelSize} elements keep their size, so a
+     * larger screen shows more room around them. Defaults to {@see CanvasScaleMode::ScaleWithScreenSize}.
      */
     public CanvasScaleMode $scaleMode {
         get {
@@ -122,12 +124,21 @@ final class Canvas
     }
 
     /**
-     * The screen size, in pixels, the canvas layout is designed for.
+     * The screen size, in pixels, you design the canvas layout for.
      *
      * Used when {@see Canvas::$scaleMode} is {@see CanvasScaleMode::ScaleWithScreenSize}.
-     * Element positions and sizes use this resolution. On a different screen
-     * size the canvas scales the layout uniformly and centers it. Each axis is at least `1`;
-     * an axis set to `INF` or `NAN` keeps its value. Defaults to `(1280, 720)`.
+     * Set it to the window size you lay your UI out at. On a screen of that size one
+     * layout unit is one pixel. On a larger or smaller screen every element is drawn
+     * larger or smaller by the same amount, set by {@see Canvas::$matchWidthOrHeight}.
+     *
+     * The canvas always covers the whole screen. On a screen of another shape, such as
+     * an ultrawide monitor or a 4:3 window, the canvas is wider or taller than this
+     * resolution: elements anchored to the edges stay at the edges, and stretched
+     * elements grow or shrink to fill the space. For example, with `(1280, 720)` and a
+     * match of `1.0`, a 3440 x 1440 window draws elements at twice their size on a canvas
+     * 1720 x 720 units in size.
+     *
+     * Each axis is at least `1`; an axis set to `INF` or `NAN` keeps its value. Defaults to `(1280, 720)`.
      */
     public Vector2 $referenceResolution {
         get {
@@ -145,9 +156,16 @@ final class Canvas
     }
 
     /**
-     * Whether the canvas scales to match the screen width (0), the screen height (1), or a blend of both.
+     * Whether the canvas scales with the screen width (0), the screen height (1), or a blend of both.
      *
      * Used when {@see Canvas::$scaleMode} is {@see CanvasScaleMode::ScaleWithScreenSize}.
+     * At `0` elements grow and shrink with the screen width, so the canvas is always as wide
+     * as {@see Canvas::$referenceResolution} and its height follows the screen shape. At `1`
+     * they follow the screen height and the canvas width follows the screen shape. Use `1`
+     * for landscape games played on windows of many widths, and `0` for portrait games.
+     *
+     * Values between blend the width and height scales evenly by ratio: at `0.5`, a screen
+     * twice the reference width and half its height draws elements at their reference size.
      * Values are clamped to 0 to 1, and `INF` or `NAN` keeps the value. Defaults to `0.0`.
      */
     public float $matchWidthOrHeight {

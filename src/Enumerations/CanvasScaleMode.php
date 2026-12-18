@@ -19,8 +19,9 @@ enum CanvasScaleMode: string
     case ConstantPixelSize = 'ConstantPixelSize';
 
     /**
-     * Lays elements out at {@see \Lenga\Engine\UI\Canvas::$referenceResolution} and scales the whole
-     * layout to fit the screen. This is the default mode.
+     * Grows and shrinks every element with the screen, compared with
+     * {@see \Lenga\Engine\UI\Canvas::$referenceResolution}. The canvas covers the whole screen, so on
+     * a screen of another shape it is wider or taller than the reference resolution. This is the default mode.
      */
     case ScaleWithScreenSize = 'ScaleWithScreenSize';
 }

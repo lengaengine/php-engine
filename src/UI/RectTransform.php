@@ -13,8 +13,9 @@ use Lenga\Engine\Core\Vector2;
  * Every {@see UIElement} has one in {@see UIElement::$rectTransform}. Anchors and
  * the pivot use normalized coordinates: `x` runs from 0 (left) to 1 (right)
  * and `y` from 0 (top) to 1 (bottom), so `(1.0, 0.0)` is the top-right corner.
- * Positions and sizes are in canvas pixels at the canvas's
- * {@see Canvas::$referenceResolution}, with positive `y` pointing down.
+ * Positions and sizes are in canvas units, with positive `y` pointing down. When the
+ * canvas scales with the screen, one unit is one pixel on a screen the size of the
+ * canvas's {@see Canvas::$referenceResolution}.
  *
  * Each property returns a new {@see \Lenga\Engine\Core\Vector2}. To change a value,
  * assign a whole new vector; changing a component of the returned vector has no effect.
