@@ -22,10 +22,16 @@ namespace {
     {
         return lenga_ui_test_record('scale_factor', $canvasId, $value);
     }
+
+    function lenga_internal_ui_canvas_set_navigation_wrap(int $canvasId, string $navigationWrap): bool
+    {
+        return lenga_ui_test_record('navigation_wrap', $canvasId, $navigationWrap);
+    }
 }
 
 namespace Lenga\Engine\Tests\UI {
     use Lenga\Engine\Enumerations\CanvasScaleMode;
+    use Lenga\Engine\Enumerations\NavigationWrap;
     use Lenga\Engine\UI\Canvas;
     use PHPUnit\Framework\TestCase;
 
@@ -83,6 +89,22 @@ namespace Lenga\Engine\Tests\UI {
                 [['scale_mode', 3, 'ConstantPixelSize'], ['scale_factor', 3, 1.5]],
                 $GLOBALS['lenga_ui_test_state']['calls'],
             );
+        }
+
+        public function testNavigationWrapsByDefault(): void
+        {
+            self::assertSame(NavigationWrap::Wrap, $this->makeCanvas()->navigationWrap);
+            self::assertSame(NavigationWrap::Wrap, $this->makeCanvas(['navigationWrap' => 'Loop'])->navigationWrap);
+            self::assertSame(NavigationWrap::Stop, $this->makeCanvas(['navigationWrap' => 'Stop'])->navigationWrap);
+        }
+
+        public function testSettingNavigationWrapCallsTheEngine(): void
+        {
+            $canvas = $this->makeCanvas();
+
+            $canvas->navigationWrap = NavigationWrap::Stop;
+
+            self::assertSame([['navigation_wrap', 3, 'Stop']], $GLOBALS['lenga_ui_test_state']['calls']);
         }
     }
 }

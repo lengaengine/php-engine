@@ -7,13 +7,14 @@ namespace {
 
     lenga_ui_test_declare_setters('button', [
         'disabled_text_color', 'disabled_outline_color', 'show_focus_ring', 'letter_spacing',
-        'label_alignment', 'label_padding_left', 'label_padding_right',
+        'label_alignment', 'label_padding_left', 'label_padding_right', 'navigation_wrap',
     ]);
 }
 
 namespace Lenga\Engine\Tests\UI {
     use Lenga\Engine\Core\Color;
     use Lenga\Engine\Enumerations\ButtonLabelAlignment;
+    use Lenga\Engine\Enumerations\ButtonNavigationWrap;
     use Lenga\Engine\UI\Button;
     use Lenga\Engine\UI\UIElement;
     use PHPUnit\Framework\TestCase;
@@ -121,6 +122,22 @@ namespace Lenga\Engine\Tests\UI {
                 [['label_alignment', 9, 'left'], ['label_padding_left', 9, 20.0], ['label_padding_right', 9, 5.0]],
                 $GLOBALS['lenga_ui_test_state']['calls'],
             );
+        }
+
+        public function testNavigationWrapInheritsTheCanvasByDefault(): void
+        {
+            self::assertSame(ButtonNavigationWrap::Inherit, $this->makeButton()->navigationWrap);
+            self::assertSame(ButtonNavigationWrap::Stop, $this->makeButton(['navigationWrap' => 'Stop'])->navigationWrap);
+            self::assertSame(ButtonNavigationWrap::Inherit, $this->makeButton(['navigationWrap' => 'Loop'])->navigationWrap);
+        }
+
+        public function testSettingNavigationWrapSendsItToTheEngine(): void
+        {
+            $button = $this->makeButton();
+
+            $button->navigationWrap = ButtonNavigationWrap::Wrap;
+
+            self::assertSame([['navigation_wrap', 9, 'Wrap']], $GLOBALS['lenga_ui_test_state']['calls']);
         }
     }
 }

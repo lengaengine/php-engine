@@ -8,6 +8,7 @@ use Lenga\Engine\Core\NativeEngine;
 use Lenga\Engine\Core\Vector2;
 use Lenga\Engine\Enumerations\CanvasRenderMode;
 use Lenga\Engine\Enumerations\CanvasScaleMode;
+use Lenga\Engine\Enumerations\NavigationWrap;
 use RuntimeException;
 
 /**
@@ -192,6 +193,33 @@ final class Canvas
 
         set(float $value) {
             NativeEngine::call('ui_canvas_set_scale_factor', $this->canvasId, $value);
+        }
+    }
+
+    /**
+     * What keyboard and gamepad navigation does when the player presses a direction and no element lies that way.
+     *
+     * With {@see NavigationWrap::Wrap} the selection moves to the far end: pressing Down on the last button of a
+     * menu selects the first, and pressing Up on the first selects the last. Up and Down stay in the same column,
+     * and Left and Right in the same row, so a grid wraps within its column or row. With {@see NavigationWrap::Stop}
+     * the selection stays where it is.
+     *
+     * A Slider keeps using Left and Right to change its value. A Button can choose its own behaviour with
+     * {@see Button::$navigationWrap}. Defaults to {@see NavigationWrap::Wrap}.
+     *
+     * ```php
+     * // A settings list that stops at its first and last row.
+     * $settings->navigationWrap = NavigationWrap::Stop;
+     * ```
+     */
+    public NavigationWrap $navigationWrap {
+        get {
+            $value = (string) ($this->getState()['navigationWrap'] ?? NavigationWrap::Wrap->value);
+            return NavigationWrap::tryFrom($value) ?? NavigationWrap::Wrap;
+        }
+
+        set(NavigationWrap $value) {
+            NativeEngine::call('ui_canvas_set_navigation_wrap', $this->canvasId, $value->value);
         }
     }
 
@@ -625,7 +653,8 @@ final class Canvas
      *     scaleMode?: string,
      *     referenceResolution?: array{x?: float, y?: float},
      *     matchWidthOrHeight?: float,
-     *     scaleFactor?: float
+     *     scaleFactor?: float,
+     *     navigationWrap?: string
      * }
      */
     private function getState(): array
@@ -640,7 +669,8 @@ final class Canvas
          *     scaleMode?: string,
          *     referenceResolution?: array{x?: float, y?: float},
          *     matchWidthOrHeight?: float,
-         *     scaleFactor?: float
+         *     scaleFactor?: float,
+         *     navigationWrap?: string
          * }|false $state
          */
         $state = NativeEngine::call('ui_canvas_get_state', $this->canvasId);

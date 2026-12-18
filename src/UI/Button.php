@@ -7,6 +7,7 @@ namespace Lenga\Engine\UI;
 use Lenga\Engine\Core\Color;
 use Lenga\Engine\Core\NativeEngine;
 use Lenga\Engine\Enumerations\ButtonLabelAlignment;
+use Lenga\Engine\Enumerations\ButtonNavigationWrap;
 use Lenga\Engine\Internal\ColorBridge;
 use function max;
 
@@ -154,6 +155,27 @@ final class Button extends UIElement
 
         set(bool $value) {
             NativeEngine::call('ui_button_set_show_focus_ring', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * What keyboard and gamepad navigation does when this button is selected, the player presses a direction
+     * and no element lies that way.
+     *
+     * {@see ButtonNavigationWrap::Inherit} does what the canvas does, as set by {@see Canvas::$navigationWrap}.
+     * {@see ButtonNavigationWrap::Wrap} moves the selection to the far end of the column or row, and
+     * {@see ButtonNavigationWrap::Stop} keeps it on this button. Use it when one button should behave differently
+     * from the rest of its menu, such as a Back button that should not wrap. It applies while the button's
+     * Navigation is Automatic in the Inspector. Defaults to {@see ButtonNavigationWrap::Inherit}.
+     */
+    public ButtonNavigationWrap $navigationWrap {
+        get {
+            return ButtonNavigationWrap::tryFrom((string) ($this->getState()['navigationWrap'] ?? ''))
+                ?? ButtonNavigationWrap::Inherit;
+        }
+
+        set(ButtonNavigationWrap $value) {
+            NativeEngine::call('ui_button_set_navigation_wrap', $this->getId(), $value->value);
         }
     }
 

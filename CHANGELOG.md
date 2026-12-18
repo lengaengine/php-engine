@@ -15,6 +15,14 @@ All notable changes to `lenga/engine` will be documented in this file.
 - Under a 3D or perspective camera, 2D renderers with the default sprite material no longer write depth and draw both faces, as URP's default sprite material does.
 - A Trail Renderer's material slots are saved with its scene or prefab. Under a 3D camera a trail no longer draws each quad twice, so a half-transparent trail no longer looks twice as opaque.
 
+### Changed
+
+- Keyboard and gamepad navigation wraps around by default. Pressing Down on the last element of a menu selects the first, and pressing Up on the first selects the last; Left and Right wrap along a row in the same way. Up and Down stay in the same column, and Left and Right in the same row, when it holds other elements. A canvas saved before this setting existed wraps too. Set `Canvas::$navigationWrap` to `NavigationWrap::Stop`, or Navigation Wrap to Stop in the canvas's Inspector, to keep the selection at the end of a list as before. A Slider still uses Left and Right to change its value, and a Button with Explicit navigation keeps its targets and does not wrap.
+
+### Added
+
+- `Canvas::$navigationWrap` chooses what keyboard and gamepad navigation does when nothing lies in the pressed direction: `NavigationWrap::Wrap` (the default) moves to the far end of the column or row, and `NavigationWrap::Stop` stays. `Button::$navigationWrap` lets one button choose its own with `ButtonNavigationWrap::Wrap` or `ButtonNavigationWrap::Stop`; `ButtonNavigationWrap::Inherit`, the default, follows its canvas. Both are in `Lenga\Engine\Enumerations` and in the Inspector as Navigation Wrap.
+
 ## 0.11.0
 
 ### Removed
