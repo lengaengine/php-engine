@@ -73,6 +73,23 @@ final class Text extends UIElement
     }
 
     /**
+     * Whether icon tags in the text draw icons, such as the tag
+     * {@see \Lenga\Engine\Core\Input::getBindingIcon()} returns for a control.
+     *
+     * Off, the text is drawn exactly as written, so a name a player typed or
+     * a server sent never turns into an icon. Defaults to `false`.
+     */
+    public bool $richText {
+        get {
+            return (bool) ($this->getState()['richText'] ?? false);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_text_set_rich_text', $this->getId(), $value);
+        }
+    }
+
+    /**
      * Project-relative path to the Text Style asset the text takes its look
      * from, such as `Assets/UI/Heading.text-style.json`.
      *

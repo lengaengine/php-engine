@@ -150,8 +150,9 @@ final class Input
 
     /**
      * Returns an icon of the control bound to an input axis, ready to put in
-     * the text of a Text, Button or Toggle: the key on a keyboard, or the
-     * button or stick on a controller, as the player sees it.
+     * the text of a Text, Button or Toggle whose Rich Text setting is on: the
+     * key on a keyboard, or the button or stick on a controller, as the player
+     * sees it. With Rich Text off, the text shows the icon's tag as written.
      *
      * It shows the control {@see getBindingDisplayName()} names, picked the
      * same way. The icons show an Xbox controller's buttons and a keyboard's
@@ -162,6 +163,7 @@ final class Input
      *
      * ```php
      * $icon = Input::getBindingIcon('Fire');
+     * $prompt->richText = true;
      * $prompt->text = 'PRESS ' . ($icon !== '' ? $icon : Input::getBindingDisplayName('Fire')) . ' TO FIRE';
      * ```
      *

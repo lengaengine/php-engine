@@ -64,6 +64,23 @@ final class Toggle extends UIElement
         }
     }
 
+    /**
+     * Whether icon tags in the label draw icons, such as the tag
+     * {@see \Lenga\Engine\Core\Input::getBindingIcon()} returns for a control.
+     *
+     * Off, the label is drawn exactly as written, so a name a player typed or
+     * a server sent never turns into an icon. Defaults to `false`.
+     */
+    public bool $richText {
+        get {
+            return (bool) ($this->getState()['richText'] ?? false);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_toggle_set_rich_text', $this->getId(), $value);
+        }
+    }
+
     /** The label's font size in UI pixels. Defaults to `24.0`. */
     public float $fontSize {
         get {
