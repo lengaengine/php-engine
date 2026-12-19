@@ -581,6 +581,7 @@ abstract class UIElement
      *         rotation?: float
      *     },
      *     text?: string,
+     *     richText?: bool,
      *     fontSize?: float,
      *     fontPath?: string,
      *     letterSpacing?: float,
@@ -663,6 +664,7 @@ abstract class UIElement
          *         rotation?: float
          *     },
          *     text?: string,
+         *     richText?: bool,
          *     fontSize?: float,
          *     fontPath?: string,
          *     letterSpacing?: float,
