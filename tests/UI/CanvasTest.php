@@ -30,6 +30,7 @@ namespace {
 }
 
 namespace Lenga\Engine\Tests\UI {
+    use Lenga\Engine\Core\Vector2;
     use Lenga\Engine\Enumerations\CanvasScaleMode;
     use Lenga\Engine\Enumerations\NavigationWrap;
     use Lenga\Engine\UI\Canvas;
@@ -52,6 +53,27 @@ namespace Lenga\Engine\Tests\UI {
             $GLOBALS['lenga_ui_test_state']['elements'][3] = ['id' => 3];
 
             return Canvas::fromNativeLookupData(['id' => 3, 'name' => 'HUD']);
+        }
+
+        public function testVisibleRectTracksViewportChangesWithoutMutatingOldSnapshots(): void
+        {
+            $canvas = $this->makeCanvas(['visibleRect' => null]);
+            self::assertNull($canvas->visibleRect);
+            $state = &$GLOBALS['lenga_ui_test_state']['canvases'][3];
+            $state['visibleRect'] = [
+                'x' => 0.0, 'y' => 0.0, 'width' => 1152.0, 'height' => 720.0,
+                'screenX' => 16.0, 'screenY' => 12.0, 'scale' => 1.25,
+            ];
+            $area = $canvas->visibleRect;
+            self::assertNotNull($area);
+            $screen = new Vector2(1456, 912);
+            self::assertEquals(new Vector2(1152, 720), $area->screenToCanvas($screen));
+            self::assertEquals(new Vector2(-4, -8), $area->screenToCanvas(new Vector2(11, 2)));
+            self::assertEquals(new Vector2(1456, 912), $area->canvasToScreen(new Vector2(1152, 720)));
+            self::assertEquals(new Vector2(1456, 912), $screen);
+            $state['visibleRect']['width'] = 1280.0;
+            self::assertSame(1280.0, $canvas->visibleRect->width);
+            self::assertSame(1152.0, $area->width);
         }
 
         public function testScaleModeAndFactorReadFromNativeState(): void

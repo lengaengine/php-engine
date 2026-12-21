@@ -12,6 +12,24 @@ namespace {
 
         return $GLOBALS['lenga_camera_main_test_state']['main'];
     }
+
+    /** @return array<string, float> */
+    function lenga_internal_camera_get_state(int $id): array
+    {
+        return $GLOBALS['lenga_camera_main_test_state']['fields'][$id] ?? [];
+    }
+
+    function lenga_internal_camera_set_near_clip_plane(int $id, float $value): bool
+    {
+        $GLOBALS['lenga_camera_main_test_state']['fields'][$id]['nearClipPlane'] = $value;
+        return true;
+    }
+
+    function lenga_internal_camera_set_far_clip_plane(int $id, float $value): bool
+    {
+        $GLOBALS['lenga_camera_main_test_state']['fields'][$id]['farClipPlane'] = $value;
+        return true;
+    }
 }
 
 namespace Lenga\Engine\Tests\Core {
@@ -46,6 +64,29 @@ namespace Lenga\Engine\Tests\Core {
         {
             self::assertNull(Camera::getMain());
             self::assertSame(1, $GLOBALS['lenga_camera_main_test_state']['calls']);
+        }
+
+        public function testClipPlanesUseCameraSpecificNativeState(): void
+        {
+            $this->engineChooses(cameraId: 71, gameObjectId: 7, sceneComponentId: 'camera-71');
+            $first = Camera::getMain();
+            self::assertNotNull($first);
+            self::assertSame(0.1, $first->nearClipPlane);
+            self::assertSame(1000.0, $first->farClipPlane);
+            self::assertSame(60.0, $first->fieldOfView);
+            self::assertSame(5.0, $first->orthographicSize);
+
+            $this->engineChooses(cameraId: 72, gameObjectId: 7, sceneComponentId: 'camera-72');
+            $second = Camera::getMain();
+            self::assertNotNull($second);
+            $first->nearClipPlane = 0.5;
+            $first->farClipPlane = 250.0;
+            self::assertSame(['nearClipPlane' => 0.5, 'farClipPlane' => 250.0],
+                $GLOBALS['lenga_camera_main_test_state']['fields'][71]);
+            self::assertSame(0.5, $first->nearClipPlane);
+            self::assertSame(250.0, $first->farClipPlane);
+            self::assertSame(0.1, $second->nearClipPlane);
+            self::assertSame(1000.0, $second->farClipPlane);
         }
 
         public function testGetMainAsksTheEngineOnEveryCall(): void

@@ -100,12 +100,12 @@ final class Camera extends Component
      * Vertical viewing angle of a perspective camera, in degrees.
      *
      * Smaller values zoom in and larger values show more of the scene. Values
-     * below 1 are treated as 1 and values above 179 as 179. Defaults to `45`.
+     * below 1 are treated as 1 and values above 179 as 179. Defaults to `60`.
      */
     #[Range(1, 179)]
     public float $fieldOfView {
         get {
-            return (float) ($this->getState()['fieldOfView'] ?? 45.0);
+            return (float) ($this->getState()['fieldOfView'] ?? 60.0);
         }
 
         set(float $value) {
@@ -119,16 +119,47 @@ final class Camera extends Component
      * In a 2D scene it is half the height of the view, so larger values zoom
      * out. A 2D perspective camera also uses it to frame the view. A
      * {@see CameraRig} can ease it toward {@see CameraRig::$targetSize}.
-     * Values below 0.01 are treated as 0.01. Defaults to `10`.
+     * Values below 0.01 are treated as 0.01. Defaults to `5`.
      */
     #[Min(0.01)]
     public float $orthographicSize {
         get {
-            return (float) ($this->getState()['orthographicSize'] ?? 10.0);
+            return (float) ($this->getState()['orthographicSize'] ?? 5.0);
         }
 
         set(float $value) {
             NativeEngine::call('camera_set_orthographic_size', $this->componentId, $value);
+        }
+    }
+
+    /**
+     * Near edge of the visible range of a 3D camera, in world units along
+     * its view. Raise it when distant surfaces flicker through each other.
+     * Defaults to 0.1 and cannot be closer than 0.001.
+     */
+    #[Min(0.001)]
+    public float $nearClipPlane {
+        get {
+            return (float) ($this->getState()['nearClipPlane'] ?? 0.1);
+        }
+
+        set(float $value) {
+            NativeEngine::call('camera_set_near_clip_plane', $this->componentId, $value);
+        }
+    }
+
+    /**
+     * Far edge of the visible range of a 3D camera, in world units along
+     * its view. Defaults to 1000. The rendered far plane stays beyond
+     * {@see Camera::$nearClipPlane}.
+     */
+    public float $farClipPlane {
+        get {
+            return (float) ($this->getState()['farClipPlane'] ?? 1000.0);
+        }
+
+        set(float $value) {
+            NativeEngine::call('camera_set_far_clip_plane', $this->componentId, $value);
         }
     }
 
@@ -236,6 +267,8 @@ final class Camera extends Component
      *     projection?: string,
      *     fieldOfView?: float,
      *     orthographicSize?: float,
+     *     nearClipPlane?: float,
+     *     farClipPlane?: float,
      *     enabled?: bool
      * }
      */
@@ -246,6 +279,8 @@ final class Camera extends Component
          *     projection?: string,
          *     fieldOfView?: float,
          *     orthographicSize?: float,
+         *     nearClipPlane?: float,
+         *     farClipPlane?: float,
          *     enabled?: bool
          * } $state
          */

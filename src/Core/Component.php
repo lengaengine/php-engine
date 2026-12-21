@@ -176,25 +176,9 @@ abstract class Component implements ComponentInterface
                 }
             }
 
-            $resolved = null;
-            if ($componentType === 'Transform') {
-                $resolved = $gameObject->transform;
-            } elseif ($componentSceneId !== null && $componentSceneId !== '') {
-                foreach ($gameObject->getComponents($componentType) as $candidate) {
-                    if (
-                        $candidate instanceof self &&
-                        \method_exists($candidate, 'getSceneComponentId') &&
-                        $candidate->getSceneComponentId() === $componentSceneId
-                    ) {
-                        $resolved = $candidate;
-                        break;
-                    }
-                }
-            }
-
-            if ($resolved === null) {
-                $resolved = $gameObject->getComponent($componentType);
-            }
+            $resolved = $componentType === 'Transform'
+                ? $gameObject->transform
+                : $gameObject->resolveComponentReference($componentType, $data['componentSceneId'] ?? null);
 
             if ($resolved instanceof self) {
                 $this->gameObjectValue = $resolved->gameObject;
@@ -208,7 +192,8 @@ abstract class Component implements ComponentInterface
         }
 
         $this->gameObjectValue = $gameObject ?? new GameObject('GameObject');
-        $this->componentId = isset($data['instanceId']) && \is_int($data['instanceId']) ? $data['instanceId'] : 0;
+        $unkeyed = ($data['componentSceneId'] ?? '') === '';
+        $this->componentId = $unkeyed && \is_int($data['instanceId'] ?? null) ? $data['instanceId'] : 0;
         $this->componentType = $componentType;
         $this->sceneComponentId = $componentSceneId;
     }

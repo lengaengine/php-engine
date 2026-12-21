@@ -4,44 +4,74 @@ declare(strict_types=1);
 
 namespace Lenga\Engine\Audio;
 
+use InvalidArgumentException;
 use Lenga\Engine\Core\Component;
-use Lenga\Engine\Core\MathUtil;
+use Lenga\Engine\Core\GameObject;
+use Lenga\Engine\Core\NativeEngine;
+use RuntimeException;
+
+use function is_finite;
 
 /**
- * Keeps a listener volume that scripts can set and read.
+ * Listens from this GameObject instead of the primary Game camera.
  *
- * Use {@see AudioListener::setVolume()} and {@see AudioListener::getVolume()}
- * to share one volume value between scripts. The engine has no audio
- * listener of its own, so this class and its volume do not change what the
- * player hears. To change loudness, set {@see AudioSource::$volume} or call
- * {@see AudioMixer::setChannelGain()}.
+ * Enable one listener on an active GameObject to hear placed sounds from
+ * its position and orientation, including sounds played in awake(). An
+ * inactive GameObject or a disabled listener leaves the Game camera in use
+ * when no other listener is active.
+ *
+ * If two listeners are active or no listener or camera is available, placed
+ * clips wait and new one-shots are dropped. Unplaced sounds keep playing.
  */
 final class AudioListener extends Component
 {
-    private const float MIN_VOLUME = 0.0;
-    private const float MAX_VOLUME = 1.0;
+    /** @internal The engine creates this wrapper for an attached listener. */
+    public function __construct(GameObject $gameObject, int $componentId)
+    {
+        parent::__construct($gameObject, $componentId, 'AudioListener');
+    }
 
-    private static float $volume = 0.0;
+    /** Volume of this particular listener, multiplied by the session volume. Defaults to 1. */
+    public float $volume {
+        get => self::readVolume($this->componentId);
+        set(float $value) {
+            self::writeVolume($this->componentId, $value);
+        }
+    }
 
-    /**
-     * Returns the listener volume set with {@see AudioListener::setVolume()}, from `0.0` to `1.0`.
-     *
-     * Defaults to `0.0`.
-     */
+    /** Returns the shared volume of placed sounds for this game session. Defaults to 1. */
     public static function getVolume(): float
     {
-        return MathUtil::clamp(self::$volume, self::MIN_VOLUME, self::MAX_VOLUME);
+        return self::readVolume(null);
     }
 
     /**
-     * Stores the listener volume, clamped between `0.0` and `1.0`.
+     * Changes the volume of placed sounds across camera and listener switches.
      *
-     * The value is shared by all scripts and lasts until the game stops.
-     *
-     * @param float $volume The new volume. `0.0` is silent and `1.0` is full volume.
+     * @param float $volume A finite value clamped between 0 (silent) and 1 (full volume).
      */
     public static function setVolume(float $volume): void
     {
-        self::$volume = MathUtil::clamp($volume, self::MIN_VOLUME, self::MAX_VOLUME);
+        self::writeVolume(null, $volume);
+    }
+
+    private static function readVolume(?int $id): float
+    {
+        $volume = NativeEngine::call('audio_listener_get_volume', $id);
+        if ($volume === false) {
+            throw new RuntimeException('Cannot read the Audio Listener volume.');
+        }
+
+        return (float) $volume;
+    }
+
+    private static function writeVolume(?int $id, float $volume): void
+    {
+        if (!is_finite($volume)) {
+            throw new InvalidArgumentException('Listener volume must be finite.');
+        }
+        if (!NativeEngine::call('audio_listener_set_volume', $id, max(0.0, min(1.0, $volume)))) {
+            throw new RuntimeException('Cannot change the Audio Listener volume.');
+        }
     }
 }

@@ -37,8 +37,6 @@ use function is_array;
 use function is_int;
 use function is_string;
 use function is_subclass_of;
-use function method_exists;
-use function property_exists;
 use function spl_object_id;
 use const DEBUG_BACKTRACE_IGNORE_ARGS;
 
@@ -359,22 +357,7 @@ abstract class Behaviour implements ComponentInterface
         $gameObjectData = is_array($data['gameObject'] ?? null) ? $data['gameObject'] : [];
         $gameObject = GameObject::fromSerializedReference($gameObjectData);
         if ($gameObject !== null) {
-            $resolved = null;
-            if ($componentSceneId !== null && $componentSceneId !== '') {
-                foreach ($gameObject->getComponents($className) as $candidate) {
-                    if (
-                        $candidate instanceof self &&
-                        property_exists($candidate, 'sceneComponentId') &&
-                        $candidate->sceneComponentId === $componentSceneId
-                    ) {
-                        $resolved = $candidate;
-                        break;
-                    }
-                }
-            }
-            if ($resolved === null) {
-                $resolved = $gameObject->getComponent($className);
-            }
+            $resolved = $gameObject->resolveComponentReference($className, $data['componentSceneId'] ?? null);
             if ($resolved instanceof self) {
                 $this->gameObjectValue = $resolved->gameObject;
                 $this->componentId = $resolved->getInstanceId();
@@ -399,7 +382,8 @@ abstract class Behaviour implements ComponentInterface
             }
         }
 
-        $this->componentId = isset($data['instanceId']) && is_int($data['instanceId']) ? $data['instanceId'] : null;
+        $unkeyed = ($data['componentSceneId'] ?? '') === '';
+        $this->componentId = $unkeyed && is_int($data['instanceId'] ?? null) ? $data['instanceId'] : null;
         $this->sceneComponentId = $componentSceneId;
         if ($gameObject !== null) {
             $this->gameObjectValue = $gameObject;
@@ -475,6 +459,7 @@ abstract class Behaviour implements ComponentInterface
             return $gameObject->transform;
         }
 
+        $key = $value['componentSceneId'] ?? null;
         if ($resolvedTypeName === Behaviour::class || is_subclass_of($resolvedTypeName, Behaviour::class)) {
             if (
                 $prefabComponent instanceof Behaviour &&
@@ -486,21 +471,8 @@ abstract class Behaviour implements ComponentInterface
             $componentClass = isset($value['className']) && is_string($value['className']) && $resolvedTypeName === Behaviour::class
                 ? $value['className']
                 : $resolvedTypeName;
-            $componentSceneId = isset($value['componentSceneId']) && is_string($value['componentSceneId'])
-                ? $value['componentSceneId']
-                : null;
-            if ($componentSceneId !== null && $componentSceneId !== '') {
-                foreach ($gameObject->getComponents($componentClass) as $candidate) {
-                    if (
-                        $candidate instanceof Behaviour &&
-                        property_exists($candidate, 'sceneComponentId') &&
-                        $candidate->sceneComponentId === $componentSceneId
-                    ) {
-                        return $candidate;
-                    }
-                }
-            }
-            return $gameObject->getComponent($componentClass);
+            $component = $gameObject->resolveComponentReference($componentClass, $key);
+            return $component instanceof $resolvedTypeName ? $component : null;
         }
 
         if ($resolvedTypeName === Component::class || is_subclass_of($resolvedTypeName, Component::class)) {
@@ -519,22 +491,8 @@ abstract class Behaviour implements ComponentInterface
                 return null;
             }
 
-            $componentSceneId = isset($value['componentSceneId']) && is_string($value['componentSceneId'])
-                ? $value['componentSceneId']
-                : null;
-            if ($componentSceneId !== null && $componentSceneId !== '') {
-                foreach ($gameObject->getComponents($componentType) as $candidate) {
-                    if (
-                        $candidate instanceof Component &&
-                        $candidate->getSceneComponentId() === $componentSceneId
-                    ) {
-                        return $candidate;
-                    }
-                }
-            }
-
-            $component = $gameObject->getComponent($componentType);
-            return $component instanceof Component ? $component : null;
+            $component = $gameObject->resolveComponentReference($componentType, $key);
+            return $component instanceof $resolvedTypeName ? $component : null;
         }
 
         if (
@@ -554,24 +512,7 @@ abstract class Behaviour implements ComponentInterface
                 return null;
             }
 
-            $componentSceneId = isset($value['componentSceneId']) && is_string($value['componentSceneId'])
-                ? $value['componentSceneId']
-                : null;
-            if ($componentSceneId !== null && $componentSceneId !== '') {
-                foreach ($gameObject->getComponents($componentType) as $candidate) {
-                    if (
-                        $candidate instanceof $resolvedTypeName &&
-                        (
-                            !method_exists($candidate, 'getSceneComponentId') ||
-                            $candidate->getSceneComponentId() === $componentSceneId
-                        )
-                    ) {
-                        return $candidate;
-                    }
-                }
-            }
-
-            $component = $gameObject->getComponent($componentType);
+            $component = $gameObject->resolveComponentReference($componentType, $key);
             return $component instanceof $resolvedTypeName ? $component : null;
         }
 

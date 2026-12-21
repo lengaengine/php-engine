@@ -33,6 +33,17 @@ use RuntimeException;
 final class Canvas
 {
     /**
+     * The game viewport in canvas units, or null before a valid viewport is available.
+     * Read again after a resize or scaling change. Hidden canvases retain their layout.
+     */
+    public ?VisibleCanvasRect $visibleRect {
+        get {
+            $area = $this->getState()['visibleRect'] ?? null;
+            return $area === null ? null : new VisibleCanvasRect(...$area);
+        }
+    }
+
+    /**
      * @internal
      * @param string $nameValue The canvas name.
      * @param int $canvasId The engine ID of the canvas.
@@ -654,7 +665,8 @@ final class Canvas
      *     referenceResolution?: array{x?: float, y?: float},
      *     matchWidthOrHeight?: float,
      *     scaleFactor?: float,
-     *     navigationWrap?: string
+     *     navigationWrap?: string,
+     *     visibleRect?: array{x: float, y: float, width: float, height: float, screenX: float, screenY: float, scale: float}|null
      * }
      */
     private function getState(): array
@@ -670,7 +682,8 @@ final class Canvas
          *     referenceResolution?: array{x?: float, y?: float},
          *     matchWidthOrHeight?: float,
          *     scaleFactor?: float,
-         *     navigationWrap?: string
+         *     navigationWrap?: string,
+         *     visibleRect?: array{x: float, y: float, width: float, height: float, screenX: float, screenY: float, scale: float}|null
          * }|false $state
          */
         $state = NativeEngine::call('ui_canvas_get_state', $this->canvasId);

@@ -582,6 +582,36 @@ final class GameObject
     }
 
     /**
+     * Resolve a saved link on this owner. Only unkeyed links select the first match.
+     *
+     * @internal Shared by field hydration, unserialization and instance creation.
+     * @param string $type Native component name or PHP class.
+     * @param mixed $key Saved component ID, or null for a link without an ID.
+     * @return object|null The requested component, or null for a missing or ambiguous ID.
+     */
+    public function resolveComponentReference(string $type, mixed $key): ?object
+    {
+        if ($key === null || $key === '') {
+            return $this->getComponent($type);
+        }
+        if (!is_string($key)) {
+            return null;
+        }
+
+        $match = null;
+        foreach ($this->getComponents($type) as $candidate) {
+            if (($candidate instanceof Component || $candidate instanceof Behaviour)
+                && $candidate->getSceneComponentId() === $key) {
+                if ($match !== null) {
+                    return null;
+                }
+                $match = $candidate;
+            }
+        }
+        return $match;
+    }
+
+    /**
      * Returns every component of the given type on this GameObject.
      *
      * Pass a component class, such as `AudioSource::class`, for clear return
@@ -889,6 +919,16 @@ final class GameObject
      * The source can be a GameObject in the scene, a prefab reference from a
      * GameObject field, or a component. For a component, Lenga copies the
      * GameObject it is on and returns the matching component of the copy.
+     * When the source has a saved component ID, exactly one component of
+     * the requested type on the copy must have that ID. If the match is
+     * missing or ambiguous, Lenga discards the copy and throws a RuntimeException.
+     *
+     * When copying a live GameObject, Lenga copies the current values of
+     * saved script fields before the copy's behaviours run {@see Behaviour::awake()}. Links
+     * to objects and components in the hierarchy point to their copies.
+     * For example, a script linked to the second AudioSource on a child
+     * plays through the copy's second source. Links outside the hierarchy
+     * still point to their original targets.
      *
      * The copy is in the scene immediately. Its behaviours receive
      * {@see Behaviour::start()} before their first fixed, regular or late
@@ -920,7 +960,7 @@ final class GameObject
      * @param string|null $name The name of the copy. It overrides a name given in the earlier arguments.
      * @return object The copy: a GameObject for a GameObject or prefab source, otherwise the matching component of the copy.
      * @throws InvalidArgumentException When the source or the combination of arguments is not supported.
-     * @throws RuntimeException When the source is not in the scene and is not a prefab reference, or the copy could not be made.
+     * @throws RuntimeException When the source is unavailable, the copy fails, or its component cannot be resolved.
      */
     public static function instantiate(
         object $original,
@@ -977,8 +1017,11 @@ final class GameObject
         $instance = self::instantiateGameObjectSource($sourceGameObject, $options);
         $component = self::resolveInstantiatedComponent($original, $instance);
         if ($component === null) {
+            // Use the creation snapshot so a second lookup cannot interrupt cleanup.
+            $name = $instance->nameValue;
+            $instance->destroy();
             throw new RuntimeException(
-                "Failed to resolve instantiated component from cloned GameObject '{$instance->name}'.",
+                "Failed to resolve instantiated component from cloned GameObject '{$name}'.",
             );
         }
 
@@ -1069,36 +1112,10 @@ final class GameObject
             return $instance->transform;
         }
 
-        if ($source instanceof Behaviour) {
-            $sceneComponentId = $source->getSceneComponentId();
-            if ($sceneComponentId !== null && $sceneComponentId !== '') {
-                foreach ($instance->getComponents($source::class) as $candidate) {
-                    if (
-                        $candidate instanceof Behaviour &&
-                        $candidate->getSceneComponentId() === $sceneComponentId
-                    ) {
-                        return $candidate;
-                    }
-                }
-            }
-
-            return $instance->getComponent($source::class);
-        }
-
-        $componentType = $source->type;
-        $sceneComponentId = $source->getSceneComponentId();
-        if ($sceneComponentId !== null && $sceneComponentId !== '') {
-            foreach ($instance->getComponents($componentType) as $candidate) {
-                if (
-                    $candidate instanceof Component &&
-                    $candidate->getSceneComponentId() === $sceneComponentId
-                ) {
-                    return $candidate;
-                }
-            }
-        }
-
-        return $instance->getComponent($componentType);
+        return $instance->resolveComponentReference(
+            $source instanceof Behaviour ? $source::class : $source->type,
+            $source->getSceneComponentId(),
+        );
     }
 
     /**
@@ -1242,7 +1259,9 @@ final class GameObject
             $componentType = isset($data['componentType']) && is_string($data['componentType'])
                 ? $data['componentType']
                 : (isset($data['className']) && is_string($data['className']) ? $data['className'] : '');
-            return $componentType !== '' ? $gameObject->getComponent($componentType) : null;
+            return $componentType !== ''
+                ? $gameObject->resolveComponentReference($componentType, $data['componentSceneId'] ?? null)
+                : null;
         }
 
         return $gameObject->createPrefabComponentReference($data);
@@ -1318,7 +1337,9 @@ final class GameObject
         }
 
         $gameObject = null;
-        if (is_array($nativeResult['gameObject'] ?? null)) {
+        if (($nativeResult['gameObject'] ?? null) instanceof self) {
+            $gameObject = $nativeResult['gameObject'];
+        } elseif (is_array($nativeResult['gameObject'] ?? null)) {
             $gameObject = self::fromNativeLookupData($nativeResult['gameObject']);
         } elseif (isset($nativeResult['gameObjectId']) && is_int($nativeResult['gameObjectId'])) {
             $gameObject = self::lookupByInstanceId($nativeResult['gameObjectId']);
