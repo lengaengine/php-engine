@@ -27,6 +27,26 @@ final class TransformTest extends TestCase
         self::assertFloatEquals(1.0, $forward->z);
     }
 
+    public function testLookAtFacesTheTargetInFallbackMode(): void
+    {
+        $targets = [
+            'left' => new Vector3(-3.0, 2.0, 3.0),
+            'right' => new Vector3(4.0, 6.0, -9.0),
+            'above' => new Vector3(1.0, 9.0, 2.0),
+            'behind' => new Vector3(2.0, 1.0, 10.0),
+        ];
+        foreach ($targets as $where => $target) {
+            $transform = new Transform(localPosition: new Vector3(1.0, 2.0, 3.0));
+            $transform->lookAt($target);
+
+            $expected = Vector3::difference($target, $transform->position)->normalized;
+            $forward = $transform->forward;
+            self::assertEqualsWithDelta([$expected->x, $expected->y, $expected->z], [$forward->x, $forward->y, $forward->z], 0.0001, $where);
+            self::assertEqualsWithDelta(0.0, $transform->right->y, 0.0001, $where . ' stays level');
+            self::assertGreaterThan(0.0, $transform->up->y, $where . ' keeps its top up');
+        }
+    }
+
     public function testTransformPointAndInverseTransformPointRoundTrip(): void
     {
         $transform = new Transform(

@@ -11,14 +11,14 @@ use function is_array;
  * Renderer that draws a 3D sphere.
  *
  * Add it to a GameObject to make it visible as a ball. The sphere follows the
- * GameObject's {@see Transform}. Set its look with {@see Renderer::$material} or
- * {@see Renderer::setColor()}, and its shape with {@see SphereRenderer::$center} and
+ * GameObject's {@see Transform}. Set its look with {@see Renderer::$material},
+ * and its shape with {@see SphereRenderer::$center} and
  * {@see SphereRenderer::$radius}.
  *
  * ```php
  * $renderer = $this->gameObject->getComponent(SphereRenderer::class);
  * $renderer->radius = 0.5;
- * $renderer->setColor(255, 0, 0);
+ * $renderer->material = Material::fromColor(Color::fromRGBA(255, 0, 0));
  * ```
  */
 final class SphereRenderer extends Renderer

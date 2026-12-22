@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Lenga\Engine\Core;
 
 /**
- * Picks random numbers for gameplay, such as spawn positions, damage rolls or a ball's starting direction.
+ * Picks random numbers and colors for gameplay.
  *
  * Random works the same way in desktop and Web builds. Until a script calls
  * {@see Random::setSeed()}, it is seeded from the current time, so each run
@@ -18,6 +18,7 @@ namespace Lenga\Engine\Core;
  * ```php
  * $direction = Random::rangeInt(0, 1) === 0 ? -1.0 : 1.0;
  * $speed = Random::rangeFloat(180.0, 240.0);
+ * $color = Random::colorHsv(saturationMin: 80.0, valueMin: 70.0);
  * ```
  */
 final class Random
@@ -87,6 +88,40 @@ final class Random
         }
 
         return $min + (($max - $min) * self::nextUnitFloat());
+    }
+
+    /**
+     * Picks a color by sampling hue, saturation, brightness and opacity from the gameplay random sequence.
+     *
+     * The result is opaque by default. Set lower bounds for saturation and brightness
+     * to avoid gray or dark colors. Equal bounds fix a channel without consuming a
+     * random value; reversed bounds are swapped as in {@see Random::rangeFloat()}.
+     *
+     * @param float $hueMin Lower hue in degrees.
+     * @param float $hueMax Upper hue in degrees. Use 350 through 370, for example, to sample across red.
+     * @param float $saturationMin Lower saturation percentage, from 0 through 100.
+     * @param float $saturationMax Upper saturation percentage, from 0 through 100.
+     * @param float $valueMin Lower brightness percentage, from 0 through 100.
+     * @param float $valueMax Upper brightness percentage, from 0 through 100.
+     * @param float $alphaMin Lower opacity, from 0.0 through 1.0.
+     * @param float $alphaMax Upper opacity, from 0.0 through 1.0.
+     */
+    public static function colorHsv(
+        float $hueMin = 0.0,
+        float $hueMax = 360.0,
+        float $saturationMin = 0.0,
+        float $saturationMax = 100.0,
+        float $valueMin = 0.0,
+        float $valueMax = 100.0,
+        float $alphaMin = Color::MAX_VALUE,
+        float $alphaMax = Color::MAX_VALUE,
+    ): Color {
+        return Color::fromHsv(
+            self::rangeFloat($hueMin, $hueMax),
+            self::rangeFloat($saturationMin, $saturationMax),
+            self::rangeFloat($valueMin, $valueMax),
+            self::rangeFloat($alphaMin, $alphaMax),
+        );
     }
 
     private static function nextUnitFloat(): float

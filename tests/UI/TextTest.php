@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace {
     require_once __DIR__ . '/NativeUiTestDoubles.php';
 
-    lenga_ui_test_declare_setters('text', ['overflow', 'alignment', 'bold', 'italic', 'underline', 'letter_case', 'letter_spacing']);
+    lenga_ui_test_declare_setters('text', ['overflow', 'alignment', 'bold', 'italic', 'underline', 'letter_case', 'letter_spacing', 'fixed_glyph_advance']);
 
     /**
      * @return array{x: float, y: float}|false
@@ -195,6 +195,24 @@ namespace Lenga\Engine\Tests\UI {
             $this->makeText()->letterSpacing = 0.04;
 
             self::assertSame([['letter_spacing', 12, 0.04]], $GLOBALS['lenga_ui_test_state']['calls']);
+        }
+
+        public function testFixedGlyphAdvanceIsOptionalAndUsesTheNativeValue(): void
+        {
+            self::assertSame(0.0, $this->makeText()->fixedGlyphAdvance);
+            self::assertSame(0.6, $this->makeText(['fixedGlyphAdvance' => 0.6])->fixedGlyphAdvance);
+        }
+
+        public function testFixedGlyphAdvanceUsesTheEngineWithoutChangingTheFont(): void
+        {
+            $text = $this->makeText();
+            $text->fixedGlyphAdvance = 0.65;
+            $text->fixedGlyphAdvance = 0.0;
+
+            self::assertSame(
+                [['fixed_glyph_advance', 12, 0.65], ['fixed_glyph_advance', 12, 0.0]],
+                $GLOBALS['lenga_ui_test_state']['calls'],
+            );
         }
     }
 }

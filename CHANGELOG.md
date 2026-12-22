@@ -4,6 +4,8 @@ All notable changes to `lenga/engine` will be documented in this file.
 
 ## Unreleased
 
+## 0.11.0
+
 ### Removed
 
 - `Renderer` no longer calls the per-type `<renderer>_set_material_path`, `<renderer>_set_material_paths` and `<renderer>_set_color` native functions to assign materials, and no longer throws a `LogicException` for several material assets; it uses the renderer material bridge. The engine keeps `<renderer>_set_material_path` and `<renderer>_set_color` for scripts that call them.
@@ -28,6 +30,9 @@ All notable changes to `lenga/engine` will be documented in this file.
 
 ### Added
 
+- `Application::getVersion()` returns the game's Version from Project Settings as it was when the game started. Use it in menus or diagnostics to identify the running game build.
+- `Random::colorHsv()` returns a random color from hue, saturation, brightness and opacity ranges. Use `Random::colorHsv(saturationMin: 80.0, valueMin: 70.0)` for a vivid opaque color, or `Color::fromHsv()` to choose the values directly.
+- `Canvas::$scaleMode` and `Canvas::$scaleFactor` choose how a canvas fits the screen. `CanvasScaleMode::ScaleWithScreenSize` lays the canvas out at its Reference size and scales it to the game window. `CanvasScaleMode::ConstantPixelSize` keeps every element the same size, measured like the game window, drawn larger or smaller by `$scaleFactor` (at least `0.01`). Setting `INF` or `NAN` on a canvas scale value keeps the current value.
 - `Component::$transform`, the Transform of the component's GameObject, as `Behaviour::$transform` already has. Built-in components such as renderers and colliders no longer need `$component->gameObject->transform`.
 - `#[FormerlySerializedAs('oldName')]` (also written `#[FormerlySerializedAsAttribute('oldName')]`) keeps the values scenes and prefabs saved for a property after you rename it. Write the property's old name in the attribute, and the value saved under it loads into the renamed property. Repeat the attribute for more than one old name. When a scene holds values under both names, the value under the current name is used. The editor saves the value under the new name the next time it saves the scene or prefab.
 - Disabled colours for the content of interactable UI elements: `Button::$disabledTextColor` and `$disabledOutlineColor`, `Toggle::$disabledTextColor` and `$disabledCheckmarkColor`, `Slider::$disabledColor`, `$disabledFillColor` and `$disabledHandleColor`, and `InputField::$disabledTextColor`, `$disabledPlaceholderColor` and `$disabledOutlineColor`. An element that is not interactable draws its text, outline, checkmark, fill and handle in these colours. They default to a mid grey, `Color::fromRGBA(118, 118, 118)`, and a disabled slider's track to `Color::fromRGBA(56, 66, 82, 180)`, so an element that cannot be used looks dimmed with no change to a scene. Scenes saved before these properties existed load with the defaults.
@@ -38,13 +43,15 @@ All notable changes to `lenga/engine` will be documented in this file.
 - `Lenga\Engine\Exceptions\WebRequestRefusedException`, thrown by `WebRequest::send()` with the reason when the engine will not send a request.
 - `AudioMixer::setChannelGain()` sets a runtime volume multiplier for a mixer channel and the channels routed through it. Use `0.0` to silence the channel and `1.0` to restore its authored level. The gain carries through preset transitions.
 - `SpriteRenderer::$drawMode` (`SpriteDrawMode::Simple` or `SpriteDrawMode::Tiled`) and `SpriteRenderer::$tileSize`. A Tiled sprite repeats its image across its size, one tile every `tileSize` world units.
+- `SpriteRenderer::$wrap` chooses what a sprite's image samples past its edges, with the `SpriteWrap` enum in `Lenga\Engine\Enumerations`. `SpriteWrap::ByDrawMode`, the default, clamps a Simple sprite, so its edges no longer blend with the opposite edge under smooth filtering, and repeats a Tiled sprite, so its tiles join. `SpriteWrap::Clamp` and `SpriteWrap::Repeat` choose one for either draw mode.
+- `Material::$wrap` chooses what a material's textures sample past their edges, with the `TextureWrap` enum (`Repeat`, `Clamp`, `Mirror`). It defaults to `Repeat`, so tiling, offsets and model UVs outside 0 to 1 repeat the texture.
 - `Tween::spriteColorTo()`, which tweens a sprite's colour.
 - `CameraRig`, a component that moves the camera on its GameObject. It follows `$target` with per-axis `$dampingTime`, an optional `$deadZone` and `$lookaheadDistance`, keeps a 2D view inside `$boundsMin` and `$boundsMax` when `$boundsEnabled` is set, and eases the camera's Size toward `$targetSize`. `shake()` shakes the view without moving the Transform, and `snapToTarget()` jumps to the followed point. In a 2D scene the rig follows on X and Y and keeps the camera's Z; in a 3D scene it follows on X, Y and Z. The rig runs while the game runs.
 - Listed the classes renamed between Lenga lines in `composer.json`, under `extra.lenga.renames`. The editor reads the list when it upgrades a project and rewrites the project's scripts to the new names. A class that moves or changes its name gets an entry under the line that renames it.
 - `Material` Surface Options: `surfaceType`, `blendingMode`, `renderFace`, `alphaClipping`, `alphaClipThreshold`, `sortingPriority`, `depthWrite` and `depthTest`, with the enums `MaterialSurfaceType`, `MaterialBlendingMode`, `MaterialRenderFace`, `MaterialDepthWrite` and `MaterialDepthTest`. Names and defaults are the engine's.
 - `Material` Emission: `emissionEnabled`, `emissionColor` and `emissionMap`.
 - `HdrColor`, a colour with an intensity in exposure stops. `linearValue()` gives the colour decoded to linear times 2^intensity, as the engine computes it.
-- `Material::toAssetDocument()` and `Material::fromAssetDocument()`, which write and read a material file's version 2 document.
+- `Material::toAssetDocument()` and `Material::fromAssetDocument()`, which write and read a material file's document. They read versions 2 and 3, as the engine writes them. In a version 3 file a texture or shader field holds the asset's ID with its path, so the reference follows the asset when it is renamed or moved; the material shows that path, and keeps the ID when it is written back while the field still names the same asset.
 - `Color::toHex()`, `Color::fromHex()` and `Color::tryFromHex()` for `#RRGGBB` and `#RRGGBBAA` strings.
 - `Material::toRendererSlot()` and `Material::fromRendererSlot()` (internal), which describe a material to the renderer material bridge.
 - `Camera::getMain()`, which returns the camera the engine draws the active scene with: the first enabled camera marked primary on an active GameObject, otherwise the first enabled camera on an active GameObject, or null when no camera qualifies. The engine chooses the camera on every call, through the `camera_get_main` native function.
@@ -52,9 +59,9 @@ All notable changes to `lenga/engine` will be documented in this file.
 - `InputFieldContentType` in `Lenga\Engine\Enumerations`: `Standard`, `IntegerNumber`, `DecimalNumber`, `Alphanumeric`, `Name`, `EmailAddress`, `Password` and `Pin`. Each decides which characters a field accepts and which keyboard phones show; Password and Pin show the mask character.
 - `UIElement::dispatchNativeEvent()` and `UIElement::releaseNativeElements()` (internal), which the engine calls to deliver UI events to scripts and to let go of destroyed elements.
 
-### Deprecated
+### Removed
 
-- `Renderer::setColor()` is removed in Lenga 0.11.0. It has been deprecated since 0.9.0 and now carries `#[\Deprecated]`, so each call logs a deprecation notice. Assign `$renderer->material = Material::fromColor(...)` instead.
+- Removed `Renderer::setColor()`. To assign a plain colour to a renderer, use `$renderer->material = Material::fromColor(Color::fromRGBA(255, 90, 90))`.
 
 ## 0.9.1 - 2026-08-07
 
