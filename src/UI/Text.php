@@ -75,6 +75,7 @@ final class Text extends UIElement
     /**
      * Whether icon tags in the text draw icons, such as the tag
      * {@see \Lenga\Engine\Core\Input::getBindingIcon()} returns for a control.
+     * To use a project texture, write <sprite="asset://ID"> with its asset ID.
      *
      * Off, the text is drawn exactly as written, so a name a player typed or
      * a server sent never turns into an icon. Defaults to `false`.
