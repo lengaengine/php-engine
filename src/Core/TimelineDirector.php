@@ -55,6 +55,22 @@ final class TimelineDirector extends Component
         NativeEngine::call('timeline_control', $this->componentId, 'stop');
     }
 
+    /**
+     * Jump to an absolute time in seconds and show the shot and animation there.
+     * Skipped cues run only if you enable Run on forward seek in the Timeline editor.
+     * A playing sequence continues with audio at the new position. Before play()
+     * or while paused, the sequence waits there until you call play().
+     * Timelines do not loop. A jump to or past the end finishes the sequence.
+     * A seek from a cue during evaluation has no effect.
+     *
+     * @param float $seconds Target time from the start, at or after the current time.
+     * @throws \ValueError If the target is not finite or would move playback backwards.
+     */
+    public function seekForward(float $seconds): void
+    {
+        NativeEngine::call('timeline_control', $this->componentId, 'seekForward', $seconds);
+    }
+
     /** Apply the final pose and deliver remaining cues marked for forward seeks. */
     public function skip(): void
     {
