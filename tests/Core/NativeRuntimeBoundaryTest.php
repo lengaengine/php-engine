@@ -7,6 +7,7 @@ namespace Lenga\Engine\Tests\Core;
 use Lenga\Engine\Core\Application;
 use Lenga\Engine\Core\NativeEngine;
 use Lenga\Engine\Exceptions\LengaRuntimeUnavailableException;
+use Lenga\Engine\Rendering\RenderingSettings;
 use Lenga\Engine\SceneManagement\Scene;
 use LogicException;
 use PHPUnit\Framework\TestCase;
@@ -45,5 +46,21 @@ final class NativeRuntimeBoundaryTest extends TestCase
         $this->expectExceptionMessage('engine_get_project_version');
 
         Application::getVersion();
+    }
+
+    public function testPlatformRequiresTheRuntime(): void
+    {
+        $this->expectException(LengaRuntimeUnavailableException::class);
+        $this->expectExceptionMessage('engine_get_platform');
+
+        Application::getPlatform();
+    }
+
+    public function testRenderingSettingsRequireTheRuntime(): void
+    {
+        $this->expectException(LengaRuntimeUnavailableException::class);
+        $this->expectExceptionMessage('rendering_get_settings');
+
+        RenderingSettings::getColorSpace();
     }
 }
