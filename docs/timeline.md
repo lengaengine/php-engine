@@ -40,14 +40,12 @@ If the callback never runs, check that the director is enabled and its camera
 and actor bindings point to objects in the scene. Subscribe before starting:
 a zero-length sequence can finish immediately.
 
-## Jump to the last shot
+## Jump to a shot or replay it
 
 If the last shot starts 12 seconds into the cutscene, use its start time:
 
 ```php
-if ($director->time < 12.0) {
-    $director->seekForward(12.0);
-}
+$director->seek(12.0);
 ```
 
 The camera and animation move to that point immediately. Playback continues
@@ -56,5 +54,12 @@ to continue. Enable **Run on forward seek** for any cue that must run during
 the jump, such as handing control back to the player. Other skipped cues stay silent.
 
 Timelines do not loop. A target past the end finishes the sequence once.
-The current time has no effect as a target. Earlier times and non-finite values
-raise `ValueError`. Use `stop()` to reset before replaying.
+Seeking to the current time does nothing. Negative or non-finite times raise
+`ValueError`. Seeking back from the end leaves the sequence paused. Call
+`play()` to resume and receive `onFinished` again at the next completion.
+
+Seeking back runs no cues and does not undo what a script did. A cue exactly
+at the destination counts as passed. Later cues can run again as playback
+crosses them. For example, check whether the player already received a reward
+before granting it again. If several cues at the same time call `seek()`, the
+last request takes effect after that group finishes.

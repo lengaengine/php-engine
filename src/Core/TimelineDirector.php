@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Lenga\Engine\Core;
 
+use ValueError;
+
 /** Controls a sequence authored in the Timeline editor. */
 final class TimelineDirector extends Component
 {
@@ -57,18 +59,23 @@ final class TimelineDirector extends Component
 
     /**
      * Jump to an absolute time in seconds and show the shot and animation there.
-     * Skipped cues run only if you enable Run on forward seek in the Timeline editor.
+     * Forward jumps run only cues marked Run on forward seek. Backward jumps
+     * run no cues and do not undo script effects. Later playback can run cues again.
      * A playing sequence continues with audio at the new position. Before play()
      * or while paused, the sequence waits there until you call play().
      * Timelines do not loop. A jump to or past the end finishes the sequence.
-     * A seek from a cue during evaluation has no effect.
+     * When cues request jumps, the last request wins after all cues at that time.
      *
-     * @param float $seconds Target time from the start, at or after the current time.
-     * @throws \ValueError If the target is not finite or would move playback backwards.
+     * @param float $seconds Absolute time from the start of the sequence.
+     * @throws ValueError If the target is negative or not finite.
      */
-    public function seekForward(float $seconds): void
+    public function seek(float $seconds): void
     {
-        NativeEngine::call('timeline_control', $this->componentId, 'seekForward', $seconds);
+        if (!is_finite($seconds) || $seconds < 0.0) {
+            throw new ValueError('TimelineDirector::seek(): $seconds must be finite and non-negative.');
+        }
+
+        NativeEngine::call('timeline_control', $this->componentId, 'seek', $seconds);
     }
 
     /** Apply the final pose and deliver remaining cues marked for forward seeks. */
