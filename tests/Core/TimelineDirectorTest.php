@@ -20,6 +20,7 @@ namespace Lenga\Engine\Tests\Core {
     use Lenga\Engine\Core\TimelineDirector;
     use Lenga\Engine\Core\TimelineState;
     use PHPUnit\Framework\TestCase;
+    use ValueError;
 
     final class TimelineDirectorTest extends TestCase
     {
@@ -35,15 +36,31 @@ namespace Lenga\Engine\Tests\Core {
             $director = new TimelineDirector(new GameObject('Intro'), 7, 'TimelineDirector');
             $director->play();
             $director->pause();
-            $director->seekForward(3.75);
+            $director->seek(3.75);
+            $director->seek(0.0);
             $director->skip();
             $director->stop();
             self::assertSame([
-                [7, 'play'], [7, 'pause'], [7, 'seekForward', 3.75], [7, 'skip'], [7, 'stop'],
+                [7, 'play'], [7, 'pause'], [7, 'seek', 3.75], [7, 'seek', 0.0], [7, 'skip'], [7, 'stop'],
             ], $GLOBALS['timelineActions']);
             self::assertSame(1.5, $director->time);
             self::assertSame(5.25, $director->duration);
             self::assertSame(TimelineState::Playing, $director->state);
+        }
+
+        public function testInvalidTimesFailBeforeNativeDispatch(): void
+        {
+            $director = new TimelineDirector(new GameObject('Intro'), 7, 'TimelineDirector');
+            foreach ([-0.01, INF, -INF, NAN] as $seconds) {
+                try {
+                    $director->seek($seconds);
+                    self::fail('Expected an invalid time to be rejected.');
+                } catch (ValueError $error) {
+                    self::assertStringContainsString('TimelineDirector::seek()', $error->getMessage());
+                    self::assertStringContainsString('$seconds', $error->getMessage());
+                }
+            }
+            self::assertArrayNotHasKey('timelineActions', $GLOBALS);
         }
 
         public function testDifferentWrappersObserveTheSameNativeLifetime(): void
