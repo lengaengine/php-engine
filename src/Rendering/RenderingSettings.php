@@ -64,8 +64,8 @@ final class RenderingSettings
     }
 
     /**
-     * Returns where the second cascade begins when there are two, as a
-     * fraction of the light's Shadow Distance.
+     * Returns how far from the camera the second cascade begins when there are
+     * two, in metres.
      *
      * @throws LengaRuntimeUnavailableException When no game is running.
      */
@@ -75,9 +75,10 @@ final class RenderingSettings
     }
 
     /**
-     * Returns where each cascade after the first begins when there are four,
-     * as fractions of the light's Shadow Distance: `x` for the second cascade,
-     * `y` for the third and `z` for the fourth.
+     * Returns how far from the camera each cascade after the first begins when
+     * there are four, in metres: `x` for the second cascade, `y` for the third
+     * and `z` for the fourth. A cascade that would begin past a light's Shadow
+     * Distance is not drawn for that light.
      *
      * @throws LengaRuntimeUnavailableException When no game is running.
      */
