@@ -169,8 +169,8 @@ final class DirectionalLight extends Component
 
     /**
      * Reads and sets {@see DirectionalLight::$shadowDistance}, which decides
-     * how far shadows reach. A shadow area this wide lies within the distance
-     * it sets.
+     * how far shadows reach. A low light stretches shadows along the ground, so
+     * it can need a longer distance than the width of the area.
      *
      * @deprecated Removed in 0.13.0. Use {@see DirectionalLight::$shadowDistance}.
      */
