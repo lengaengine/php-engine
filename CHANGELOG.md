@@ -6,6 +6,8 @@ All notable changes to `lenga/engine` will be documented in this file.
 
 ### Added
 
+- Set `SpriteRenderer::$fixedSize` to `true` to keep every animation frame at the sprite's width and height. By default, larger frames now draw larger and smaller frames draw smaller. Tiled sprites and colliders keep their dimensions.
+
 - `Image::$scaleMode` and the `ImageScaleMode` enum choose how an Image fits its sprite into its rectangle. `ImageScaleMode::Stretch`, the default, fills the rectangle with the whole sprite, as every Image did before. `ImageScaleMode::Fit` shows the whole sprite at its own shape, centred, with empty space on two sides. `ImageScaleMode::Cover` fills the rectangle at the sprite's own shape, centred, and cuts off the sprite's edges on two sides; use it for full-screen backgrounds. Scenes saved without a scale mode load as Stretch.
 
 ### Changed
