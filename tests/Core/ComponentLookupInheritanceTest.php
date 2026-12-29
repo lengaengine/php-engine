@@ -37,6 +37,17 @@ namespace {
         return $GLOBALS['lenga_component_lookup_inheritance_test_state']['gameObjects'][$gameObjectId] ?? false;
     }
 
+    /** @return array{id: int, name: string, transformId: int}|false */
+    function lenga_internal_game_object_instantiate_by_id(int $gameObjectId, array $options): array|false
+    {
+        return $GLOBALS['lenga_component_lookup_inheritance_test_state']['copies'][$gameObjectId] ?? false;
+    }
+
+    function lenga_internal_game_object_destroy_by_id(int $gameObjectId): void
+    {
+        $GLOBALS['lenga_component_lookup_inheritance_test_state']['destroyed'][] = $gameObjectId;
+    }
+
     /**
      * @return list<array{id: int, type: string, gameObjectId: int, sceneComponentId?: string}>
      */
@@ -67,6 +78,7 @@ namespace Lenga\Engine\Core {
 }
 
 namespace Lenga\Engine\Tests\Fixtures {
+    use Lenga\Engine\Audio\AudioSource;
     use Lenga\Engine\Core\Behaviour;
     use Lenga\Engine\Core\Component;
     use Lenga\Engine\Core\GameObject;
@@ -86,6 +98,9 @@ namespace Lenga\Engine\Tests\Fixtures {
         public Component $component;
         public ComponentInterface $componentInterface;
         public RendererInterface $rendererInterface;
+
+        /** Receives the specific audio source assigned to the cue. */
+        public ?AudioSource $cue = null;
     }
 }
 
@@ -102,6 +117,7 @@ namespace Lenga\Engine\Tests\Core {
     use Lenga\Engine\Tests\Fixtures\RegisteredLookupComponent;
     use PHPUnit\Framework\Attributes\DataProvider;
     use PHPUnit\Framework\TestCase;
+    use RuntimeException;
 
     final class ComponentLookupInheritanceTest extends TestCase
     {
@@ -203,6 +219,92 @@ namespace Lenga\Engine\Tests\Core {
 
             self::assertInstanceOf(TrailRenderer::class, $component);
             self::assertSame('Component', $GLOBALS['lenga_component_lookup_inheritance_test_state']['calls'][0]['nativeType']);
+        }
+
+        /** A deleted source must never redirect a cue to a different sound. */
+        public function testExplicitSourceReferenceDoesNotFallBackToFirstSiblingWhenMissing(): void
+        {
+            $state = &$GLOBALS['lenga_component_lookup_inheritance_test_state'];
+            $state['gameObjects'][42] = ['id' => 42, 'name' => 'Mixer', 'transformId' => 24];
+            $state['results']['AudioSource'] = 'AudioSource';
+            $state['componentLists']['AudioSource'] = [
+                ['id' => 101, 'type' => 'AudioSource', 'gameObjectId' => 42, 'sceneComponentId' => 'music'],
+                ['id' => 102, 'type' => 'AudioSource', 'gameObjectId' => 42, 'sceneComponentId' => 'warning'],
+            ];
+            $reference = ['__lengaRefKind' => 'Component', 'componentType' => 'AudioSource', 'instanceId' => 42];
+
+            $legacy = new ComponentReferenceHydrationBehaviour();
+            BehaviourBridge::applyProperties($legacy, ['cue' => $reference]);
+            self::assertSame(101, $legacy->cue?->getInstanceId());
+
+            $exact = new ComponentReferenceHydrationBehaviour();
+            BehaviourBridge::applyProperties($exact, ['cue' => [...$reference, 'componentSceneId' => 'warning']]);
+            self::assertSame(102, $exact->cue?->getInstanceId());
+
+            $missing = new ComponentReferenceHydrationBehaviour();
+            BehaviourBridge::applyProperties($missing, ['cue' => [...$reference, 'componentSceneId' => 'removed']]);
+            self::assertNull($missing->cue);
+            self::assertCount(1, $state['calls'], 'Only the legacy link should look up the first source.');
+        }
+
+        public function testInstantiateReturnsOnlyTheMatchingSourceAndDiscardsAnIncompleteCopy(): void
+        {
+            $state = &$GLOBALS['lenga_component_lookup_inheritance_test_state'];
+            $state['componentLists']['AudioSource'] = [
+                ['id' => 101, 'type' => 'AudioSource', 'gameObjectId' => 42, 'sceneComponentId' => 'warning'],
+            ];
+            $owner = new GameObject('Mixer', instanceId: 42);
+            $source = $owner->getComponents('AudioSource')[0];
+            $state['copies'][42] = ['id' => 51, 'name' => 'Copy', 'transformId' => 25];
+            $state['componentLists']['AudioSource'] = [
+                ['id' => 111, 'type' => 'AudioSource', 'gameObjectId' => 51, 'sceneComponentId' => 'music'],
+                ['id' => 112, 'type' => 'AudioSource', 'gameObjectId' => 51, 'sceneComponentId' => 'warning'],
+            ];
+            $copy = GameObject::instantiate($source);
+            self::assertSame(112, $copy->getInstanceId());
+            self::assertSame(51, $copy->gameObject->getInstanceId());
+            self::assertArrayNotHasKey('destroyed', $state);
+
+            $state['copies'][42] = ['id' => 52, 'name' => 'Incomplete', 'transformId' => 26];
+            $state['componentLists']['AudioSource'] = [
+                ['id' => 121, 'type' => 'AudioSource', 'gameObjectId' => 52, 'sceneComponentId' => 'music'],
+            ];
+            try {
+                GameObject::instantiate($source);
+                self::fail('Expected a missing saved component to reject the copy.');
+            } catch (RuntimeException $exception) {
+                self::assertStringContainsString('Incomplete', $exception->getMessage());
+            }
+            self::assertSame([52], $state['destroyed']);
+            self::assertSame([], $state['calls']);
+        }
+
+        public function testAmbiguousSourceCannotStealAnExplicitLink(): void
+        {
+            $state = &$GLOBALS['lenga_component_lookup_inheritance_test_state'];
+            $state['componentLists']['AudioSource'] = [
+                ['id' => 101, 'type' => 'AudioSource', 'gameObjectId' => 42, 'sceneComponentId' => 'cue'],
+                ['id' => 102, 'type' => 'AudioSource', 'gameObjectId' => 42, 'sceneComponentId' => 'cue'],
+            ];
+            $owner = new GameObject('Mixer', instanceId: 42);
+            self::assertNull($owner->resolveComponentReference('AudioSource', 'cue'));
+            self::assertNull($owner->resolveComponentReference('AudioSource', 101));
+            self::assertSame([], $state['calls']);
+        }
+
+        public function testUnserializingADeletedSourceDoesNotReviveItsOldInstanceId(): void
+        {
+            $state = &$GLOBALS['lenga_component_lookup_inheritance_test_state'];
+            $state['gameObjects'][42] = ['id' => 42, 'name' => 'Mixer', 'transformId' => 24];
+            $state['componentLists']['AudioSource'] = [
+                ['id' => 101, 'type' => 'AudioSource', 'gameObjectId' => 42, 'sceneComponentId' => 'other'],
+            ];
+            $owner = new GameObject('Mixer', instanceId: 42);
+            $source = $owner->resolveComponentReference('AudioSource', 'other');
+            self::assertSame(101, $source?->getInstanceId());
+            $source->__unserialize([...$source->__serialize(), 'componentSceneId' => 'deleted']);
+            self::assertSame(0, $source->getInstanceId());
+            self::assertSame([], $state['calls']);
         }
 
         public function testSerializedComponentReferencesHydrateConcreteAndInterfaceTypedProperties(): void

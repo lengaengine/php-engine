@@ -10,6 +10,7 @@ use Lenga\Engine\Core\Vector2;
 use Lenga\Engine\Enumerations\TextAlignment;
 use Lenga\Engine\Enumerations\TextLetterCase;
 use Lenga\Engine\Enumerations\TextOverflow;
+use Lenga\Engine\Enumerations\TextVerticalAlignment;
 use Lenga\Engine\Internal\ColorBridge;
 
 /**
@@ -28,6 +29,20 @@ use Lenga\Engine\Internal\ColorBridge;
  * For crisp scalable text and outlines, use an SDF font: generate a
  * `.sdf-font.json` asset from a `.ttf` or `.otf` font in the editor, assign it
  * to {@see Text::$fontPath} and set {@see Text::$useSdf}.
+ *
+ * To give many labels one look, assign a Text Style asset (`.text-style.json`)
+ * to {@see Text::$stylePath}. Each look property, such as {@see Text::$fontSize}
+ * or {@see Text::$color}, reads the value the text is drawn with: its own
+ * value when it sets one, its style's otherwise, then the project's Default
+ * Text Style from Project Settings. Assigning a look property makes that value
+ * the text's own; {@see Text::revertToStyle()} gives every value back to the
+ * style:
+ *
+ * ```php
+ * $this->title->stylePath = 'Assets/UI/Heading.text-style.json';
+ * $this->title->color = Color::red(); // The title keeps its style's other values.
+ * $this->title->revertToStyle();      // The colour comes from the style again.
+ * ```
  *
  * To fit text of unknown length, such as a player's name, set
  * {@see Text::$overflow} to end a long line with "…", and read
@@ -58,6 +73,73 @@ final class Text extends UIElement
     }
 
     /**
+     * Whether icon tags in the text draw icons, such as the tag
+     * {@see \Lenga\Engine\Core\Input::getBindingIcon()} returns for a control.
+     * To use a project texture, write <sprite="asset://ID"> with its asset ID.
+     *
+     * Off, the text is drawn exactly as written, so a name a player typed or
+     * a server sent never turns into an icon. Defaults to `false`.
+     */
+    public bool $richText {
+        get {
+            return (bool) ($this->getState()['richText'] ?? false);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_text_set_rich_text', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * Project-relative path to the Text Style asset the text takes its look
+     * from, such as `Assets/UI/Heading.text-style.json`.
+     *
+     * Assigning a style replaces the values the text set itself: every look
+     * property then reads the style's value. An empty string uses the project's
+     * Default Text Style, or the built-in look when the project has none.
+     * Defaults to an empty string.
+     */
+    public string $stylePath {
+        get {
+            return (string) ($this->getState()['stylePath'] ?? '');
+        }
+
+        set(string $value) {
+            NativeEngine::call('ui_text_set_style_path', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * The smallest size, in screen pixels, the text is drawn and measured at
+     * when the canvas scales it down for a smaller window.
+     *
+     * The text is drawn at the larger of {@see Text::$fontSize} scaled by the
+     * canvas and this size, so small labels stay readable in a small window.
+     * `0.0` lets the text scale freely. Negative values are stored as `0.0`.
+     * Defaults to `0.0`.
+     */
+    public float $minimumScreenSize {
+        get {
+            return (float) ($this->getState()['minimumScreenSize'] ?? 0.0);
+        }
+
+        set(float $value) {
+            NativeEngine::call('ui_text_set_minimum_screen_size', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * Gives every look value the text set itself back to its style.
+     *
+     * Afterwards each look property reads the value of {@see Text::$stylePath},
+     * the styles it is based on, or the project's Default Text Style.
+     */
+    public function revertToStyle(): void
+    {
+        NativeEngine::call('ui_text_revert_to_style', $this->getId());
+    }
+
+    /**
      * Where each line is placed across the rect.
      *
      * Defaults to `TextAlignment::Left`.
@@ -69,6 +151,29 @@ final class Text extends UIElement
 
         set(TextAlignment $value) {
             NativeEngine::call('ui_text_set_alignment', $this->getId(), $value->value);
+        }
+    }
+
+    /**
+     * Where the block of lines sits up and down the rect: at the top, in the
+     * middle or at the bottom.
+     *
+     * Use {@see TextVerticalAlignment::Middle} to centre a label in a panel
+     * or bar whatever its font size or number of lines. The block is never
+     * cut to the rect: a taller block runs down past the bottom with `Top`,
+     * past both edges with `Middle` and up past the top with `Bottom`.
+     * A look property: its Text Style can set it.
+     *
+     * Defaults to `TextVerticalAlignment::Top`.
+     */
+    public TextVerticalAlignment $verticalAlignment {
+        get {
+            return TextVerticalAlignment::tryFrom((string) ($this->getState()['verticalAlignment'] ?? ''))
+                ?? TextVerticalAlignment::Top;
+        }
+
+        set(TextVerticalAlignment $value) {
+            NativeEngine::call('ui_text_set_vertical_alignment', $this->getId(), $value->value);
         }
     }
 
@@ -227,6 +332,23 @@ final class Text extends UIElement
 
         set(float $value) {
             NativeEngine::call('ui_text_set_letter_spacing', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * Give each glyph the same advance as a fraction of the font size (em).
+     *
+     * For example, `0.65` advances by 65% of the font size per glyph, before
+     * letter spacing. The font, baseline and line height stay the same.
+     * The default `0.0` uses the font's natural advances.
+     */
+    public float $fixedGlyphAdvance {
+        get {
+            return (float) ($this->getState()['fixedGlyphAdvance'] ?? 0.0);
+        }
+
+        set(float $value) {
+            NativeEngine::call('ui_text_set_fixed_glyph_advance', $this->getId(), $value);
         }
     }
 

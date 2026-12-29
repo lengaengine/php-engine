@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Lenga\Engine\Audio;
 
 use Lenga\Engine\Attributes\Range;
+use Lenga\Engine\Audio\Enumeration\AudioPauseGroup;
 use Lenga\Engine\Core\Component;
 use Lenga\Engine\Core\GameObject;
 use Lenga\Engine\Core\NativeEngine;
+use RuntimeException;
+
 use function is_array;
 
 /**
@@ -17,6 +20,10 @@ use function is_array;
  * from a script, then call {@see AudioSource::play()} when the sound should be
  * heard. Turn on {@see AudioSource::$playOnAwake} and {@see AudioSource::$loop}
  * for music and ambience that should start with the scene and repeat.
+ *
+ * Disabling the source or deactivating its GameObject or a parent stops
+ * all its sounds. To let an effect finish when you return an object to a
+ * pool, play it on a separate active GameObject at the effect position.
  *
  * ```php
  * use Lenga\Engine\Audio\AudioSource;
@@ -188,9 +195,61 @@ final class AudioSource extends Component
     }
 
     /**
+     * Placement of this clip and its overlapping sounds. Unplaced sounds ignore listener movement.
+     *
+     * Set `$source->spatial = new SpatialAudio(SpatialMode::World, 2, 80);`
+     * to follow this GameObject in 3D and fade between 2 and 80 world units.
+     * Import {@see \Lenga\Engine\Audio\Enumeration\SpatialMode} for the mode names.
+     */
+    public SpatialAudio $spatial {
+        get {
+            $settings = NativeEngine::call('audio_source_get_spatial', $this->componentId);
+            if (!is_array($settings)) {
+                throw new RuntimeException('Cannot read spatial settings for this Audio Source.');
+            }
+
+            return SpatialAudio::fromNative($settings);
+        }
+
+        set(SpatialAudio $value) {
+            if (!NativeEngine::call(
+                'audio_source_set_spatial',
+                $this->componentId,
+                $value->mode->value,
+                $value->rolloff->value,
+                $value->nearDistance,
+                $value->farDistance,
+                $value->blend,
+                $value->doppler,
+            )) {
+                throw new RuntimeException('Cannot apply spatial settings to this Audio Source.');
+            }
+        }
+    }
+
+    /**
+     * Controls whether this source pauses when gameplay is paused.
+     *
+     * Defaults to {@see AudioPauseGroup::IgnoreGameplayPause} so existing sounds
+     * keep playing unless set to {@see AudioPauseGroup::Gameplay}.
+     */
+    public AudioPauseGroup $pauseGroup {
+        get {
+            $raw = $this->getState()['pauseGroup'] ?? AudioPauseGroup::IgnoreGameplayPause->value;
+
+            return AudioPauseGroup::tryFrom((string) $raw) ?? AudioPauseGroup::IgnoreGameplayPause;
+        }
+
+        set(AudioPauseGroup $value) {
+            NativeEngine::call('audio_source_set_pause_group', $this->componentId, $value->value);
+        }
+    }
+
+    /**
      * Whether the source is playing its clip right now.
      *
-     * False while the source is paused or stopped.
+     * Tracks the primary clip started by play() or Play On Awake. Overlapping
+     * sounds started with playOneShot() can be audible while this is false.
      */
     public bool $isPlaying {
         get {
@@ -209,7 +268,11 @@ final class AudioSource extends Component
     }
 
     /**
-     * Whether playback on this source is paused.
+     * Whether the source was manually paused or its primary clip is suspended.
+     * On the Web, an accepted clip waiting for browser audio also counts as paused.
+     * Use isStopped to check when the source is free for another primary clip.
+     * A placed clip waits for the listener to return if the active camera disappears
+     * and there is no enabled Audio Listener.
      */
     public bool $isPaused {
         get {
@@ -218,24 +281,52 @@ final class AudioSource extends Component
     }
 
     /**
-     * Whether the source is neither playing nor paused.
+     * Whether the primary clip is idle and the source is free of a manual pause.
+     * A one-shot can still be playing when this is true.
      */
     public bool $isStopped {
         get {
-            return (!$this->isPlaying && !$this->isPaused);
+            $state = $this->getState();
+
+            return !($state['isPlaying'] ?? false) && !($state['isPaused'] ?? false);
         }
     }
 
     /**
      * Starts the assigned clip from the beginning.
      *
-     * A clip that is already playing restarts.
+     * A clip that is already playing restarts. A placed clip without a
+     * listener waits for one to become available.
      *
-     * @return bool False when the source is disabled or its clip cannot be played, for example when no clip is assigned.
+     * @return bool True when playback is accepted, including a deferred start.
+     *     False if the source is disabled, its GameObject is inactive or the clip cannot play.
      */
     public function play(): bool
     {
         return (bool) NativeEngine::call('audio_source_play', $this->componentId);
+    }
+
+    /**
+     * Plays a non-looping copy of a clip without restarting the source's current playback.
+     *
+     * Multiple calls can overlap using this source's mixer routing, volume, pitch, and
+     * {@see AudioSource::$pauseGroup}. When `$clip` is null, the source's assigned
+     * {@see AudioSource::$clip} plays. Placed one-shots follow this GameObject
+     * until they finish. A new request while paused or without a required
+     * listener is discarded, so it won't play late on resume.
+     *
+     * @param AudioClip|null $clip Clip to play, or null to use this source's assigned clip.
+     * @param float $volumeScale Multiplier applied to this source's volume for this playback. Defaults to `1.0`.
+     * @return bool False if the source is disabled, inactive, suspended or unable to play the clip.
+     */
+    public function playOneShot(?AudioClip $clip = null, float $volumeScale = 1.0): bool
+    {
+        return (bool) NativeEngine::call(
+            'audio_source_play_one_shot',
+            $this->componentId,
+            $clip?->__serialize(),
+            $volumeScale,
+        );
     }
 
     /**
@@ -251,7 +342,9 @@ final class AudioSource extends Component
     /**
      * Continues playback from where {@see AudioSource::pause()} stopped it.
      *
-     * @return bool False when the clip could not be loaded. True otherwise, including when the source was not paused.
+     * Gameplay pause and a missing listener can still hold playback after resume().
+     *
+     * @return bool False if the source is inactive or unavailable, or playback cannot resume.
      */
     public function resume(): bool
     {
@@ -259,7 +352,7 @@ final class AudioSource extends Component
     }
 
     /**
-     * Stops playback and moves the clip back to the start.
+     * Stops the primary clip and all overlapping sounds on this source.
      *
      * The next {@see AudioSource::play()} starts from the beginning.
      *
@@ -300,6 +393,7 @@ final class AudioSource extends Component
      *     loop?: bool,
      *     volume?: float,
      *     pitch?: float,
+     *     pauseGroup?: string,
      *     isPlaying?: bool,
      *     isPaused?: bool,
      *     enabled?: bool
@@ -315,6 +409,7 @@ final class AudioSource extends Component
          *     loop?: bool,
          *     volume?: float,
          *     pitch?: float,
+         *     pauseGroup?: string,
          *     isPlaying?: bool,
          *     isPaused?: bool,
          *     enabled?: bool

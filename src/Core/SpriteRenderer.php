@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lenga\Engine\Core;
 
 use Lenga\Engine\Enumerations\SpriteDrawMode;
+use Lenga\Engine\Enumerations\SpriteWrap;
 
 use function is_array;
 
@@ -181,6 +182,21 @@ final class SpriteRenderer extends Renderer2D
 
         set(SpriteDrawMode $value) {
             NativeEngine::call('sprite_renderer_set_draw_mode', $this->componentId, $value->value);
+        }
+    }
+
+    /**
+     * What the sprite's image samples past its edges. By Draw Mode, the
+     * default, clamps a Simple sprite and repeats a Tiled one.
+     */
+    public SpriteWrap $wrap {
+        get {
+            $value = (string) ($this->getState()['wrap'] ?? SpriteWrap::ByDrawMode->value);
+            return SpriteWrap::tryFrom($value) ?? SpriteWrap::ByDrawMode;
+        }
+
+        set(SpriteWrap $value) {
+            NativeEngine::call('sprite_renderer_set_wrap', $this->componentId, $value->value);
         }
     }
 

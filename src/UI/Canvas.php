@@ -8,6 +8,7 @@ use Lenga\Engine\Core\NativeEngine;
 use Lenga\Engine\Core\Vector2;
 use Lenga\Engine\Enumerations\CanvasRenderMode;
 use Lenga\Engine\Enumerations\CanvasScaleMode;
+use Lenga\Engine\Enumerations\NavigationWrap;
 use RuntimeException;
 
 /**
@@ -23,13 +24,25 @@ use RuntimeException;
  * $scoreLabel = $hud?->findTextByName('Score Label');
  * ```
  *
- * {@see Canvas::$scaleMode} decides how the layout fits the screen. By default
- * elements are laid out at {@see Canvas::$referenceResolution}, and the canvas
- * scales that layout to fit the screen. The canvas also tracks the selected
- * element used for keyboard and gamepad navigation.
+ * A canvas covers the whole game window. {@see Canvas::$scaleMode} decides how
+ * large its elements are drawn. By default the canvas compares the window with
+ * {@see Canvas::$referenceResolution} and grows or shrinks every element with
+ * the window. The canvas also tracks the selected element used for keyboard
+ * and gamepad navigation.
  */
 final class Canvas
 {
+    /**
+     * The game viewport in canvas units, or null before a valid viewport is available.
+     * Read again after a resize or scaling change. Hidden canvases retain their layout.
+     */
+    public ?VisibleCanvasRect $visibleRect {
+        get {
+            $area = $this->getState()['visibleRect'] ?? null;
+            return $area === null ? null : new VisibleCanvasRect(...$area);
+        }
+    }
+
     /**
      * @internal
      * @param string $nameValue The canvas name.
@@ -105,10 +118,11 @@ final class Canvas
     /**
      * How the canvas fits its layout to the screen.
      *
-     * With {@see CanvasScaleMode::ScaleWithScreenSize} the layout is made for
-     * {@see Canvas::$referenceResolution} and grows or shrinks with the screen.
-     * With {@see CanvasScaleMode::ConstantPixelSize} elements keep their size and
-     * the canvas is as large as the screen. Defaults to {@see CanvasScaleMode::ScaleWithScreenSize}.
+     * In both modes the canvas covers the whole screen.
+     * With {@see CanvasScaleMode::ScaleWithScreenSize} elements grow or shrink with the
+     * screen, compared with {@see Canvas::$referenceResolution}.
+     * With {@see CanvasScaleMode::ConstantPixelSize} elements keep their size, so a
+     * larger screen shows more room around them. Defaults to {@see CanvasScaleMode::ScaleWithScreenSize}.
      */
     public CanvasScaleMode $scaleMode {
         get {
@@ -122,12 +136,21 @@ final class Canvas
     }
 
     /**
-     * The screen size, in pixels, the canvas layout is designed for.
+     * The screen size, in pixels, you design the canvas layout for.
      *
      * Used when {@see Canvas::$scaleMode} is {@see CanvasScaleMode::ScaleWithScreenSize}.
-     * Element positions and sizes use this resolution. On a different screen
-     * size the canvas scales the layout uniformly and centers it. Each axis is at least `1`;
-     * an axis set to `INF` or `NAN` keeps its value. Defaults to `(1280, 720)`.
+     * Set it to the window size you lay your UI out at. On a screen of that size one
+     * layout unit is one pixel. On a larger or smaller screen every element is drawn
+     * larger or smaller by the same amount, set by {@see Canvas::$matchWidthOrHeight}.
+     *
+     * The canvas always covers the whole screen. On a screen of another shape, such as
+     * an ultrawide monitor or a 4:3 window, the canvas is wider or taller than this
+     * resolution: elements anchored to the edges stay at the edges, and stretched
+     * elements grow or shrink to fill the space. For example, with `(1280, 720)` and a
+     * match of `1.0`, a 3440 x 1440 window draws elements at twice their size on a canvas
+     * 1720 x 720 units in size.
+     *
+     * Each axis is at least `1`; an axis set to `INF` or `NAN` keeps its value. Defaults to `(1280, 720)`.
      */
     public Vector2 $referenceResolution {
         get {
@@ -145,9 +168,16 @@ final class Canvas
     }
 
     /**
-     * Whether the canvas scales to match the screen width (0), the screen height (1), or a blend of both.
+     * Whether the canvas scales with the screen width (0), the screen height (1), or a blend of both.
      *
      * Used when {@see Canvas::$scaleMode} is {@see CanvasScaleMode::ScaleWithScreenSize}.
+     * At `0` elements grow and shrink with the screen width, so the canvas is always as wide
+     * as {@see Canvas::$referenceResolution} and its height follows the screen shape. At `1`
+     * they follow the screen height and the canvas width follows the screen shape. Use `1`
+     * for landscape games played on windows of many widths, and `0` for portrait games.
+     *
+     * Values between blend the width and height scales evenly by ratio: at `0.5`, a screen
+     * twice the reference width and half its height draws elements at their reference size.
      * Values are clamped to 0 to 1, and `INF` or `NAN` keeps the value. Defaults to `0.0`.
      */
     public float $matchWidthOrHeight {
@@ -178,6 +208,33 @@ final class Canvas
     }
 
     /**
+     * What keyboard and gamepad navigation does when the player presses a direction and no element lies that way.
+     *
+     * With {@see NavigationWrap::Wrap} the selection moves to the far end: pressing Down on the last button of a
+     * menu selects the first, and pressing Up on the first selects the last. Up and Down stay in the same column,
+     * and Left and Right in the same row, so a grid wraps within its column or row. With {@see NavigationWrap::Stop}
+     * the selection stays where it is.
+     *
+     * A Slider keeps using Left and Right to change its value. A Button can choose its own behaviour with
+     * {@see Button::$navigationWrap}. Defaults to {@see NavigationWrap::Wrap}.
+     *
+     * ```php
+     * // A settings list that stops at its first and last row.
+     * $settings->navigationWrap = NavigationWrap::Stop;
+     * ```
+     */
+    public NavigationWrap $navigationWrap {
+        get {
+            $value = (string) ($this->getState()['navigationWrap'] ?? NavigationWrap::Wrap->value);
+            return NavigationWrap::tryFrom($value) ?? NavigationWrap::Wrap;
+        }
+
+        set(NavigationWrap $value) {
+            NativeEngine::call('ui_canvas_set_navigation_wrap', $this->canvasId, $value->value);
+        }
+    }
+
+    /**
      * Returns the canvas's runtime ID.
      *
      * Most scripts do not need it; use canvas references and names for normal UI work.
@@ -185,6 +242,28 @@ final class Canvas
     public function getId(): int
     {
         return $this->canvasId;
+    }
+
+    /**
+     * Creates a layout container without a graphic or input target.
+     *
+     * @param string $name The name of the new container.
+     * @param UIElement|null $parent Parent on this canvas, or null for the canvas root.
+     * @throws RuntimeException When the container cannot be created.
+     */
+    public function createEmpty(string $name, ?UIElement $parent = null): EmptyElement
+    {
+        $data = NativeEngine::call('ui_canvas_create_empty', $this->canvasId, $name, $parent?->getId());
+        if (!\is_array($data) || ($data['type'] ?? null) !== 'Empty') {
+            throw new RuntimeException("Failed to create empty UI element '{$name}'.");
+        }
+
+        $element = UIElement::fromNativeLookupData($data);
+        if (!$element instanceof EmptyElement) {
+            throw new RuntimeException("Native UI element '{$name}' was not returned as Empty.");
+        }
+
+        return $element;
     }
 
     /**
@@ -585,7 +664,9 @@ final class Canvas
      *     scaleMode?: string,
      *     referenceResolution?: array{x?: float, y?: float},
      *     matchWidthOrHeight?: float,
-     *     scaleFactor?: float
+     *     scaleFactor?: float,
+     *     navigationWrap?: string,
+     *     visibleRect?: array{x: float, y: float, width: float, height: float, screenX: float, screenY: float, scale: float}|null
      * }
      */
     private function getState(): array
@@ -600,7 +681,9 @@ final class Canvas
          *     scaleMode?: string,
          *     referenceResolution?: array{x?: float, y?: float},
          *     matchWidthOrHeight?: float,
-         *     scaleFactor?: float
+         *     scaleFactor?: float,
+         *     navigationWrap?: string,
+         *     visibleRect?: array{x: float, y: float, width: float, height: float, screenX: float, screenY: float, scale: float}|null
          * }|false $state
          */
         $state = NativeEngine::call('ui_canvas_get_state', $this->canvasId);

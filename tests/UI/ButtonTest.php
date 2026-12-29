@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace {
     require_once __DIR__ . '/NativeUiTestDoubles.php';
 
-    lenga_ui_test_declare_setters('button', ['disabled_text_color', 'disabled_outline_color', 'show_focus_ring', 'letter_spacing']);
+    lenga_ui_test_declare_setters('button', [
+        'disabled_text_color', 'disabled_outline_color', 'show_focus_ring', 'letter_spacing',
+        'label_alignment', 'label_padding_left', 'label_padding_right', 'navigation_wrap',
+    ]);
 }
 
 namespace Lenga\Engine\Tests\UI {
     use Lenga\Engine\Core\Color;
+    use Lenga\Engine\Enumerations\ButtonLabelAlignment;
+    use Lenga\Engine\Enumerations\ButtonNavigationWrap;
     use Lenga\Engine\UI\Button;
     use Lenga\Engine\UI\UIElement;
     use PHPUnit\Framework\TestCase;
@@ -91,6 +96,48 @@ namespace Lenga\Engine\Tests\UI {
             $this->makeButton()->letterSpacing = 0.04;
 
             self::assertSame([['letter_spacing', 9, 0.04]], $GLOBALS['lenga_ui_test_state']['calls']);
+        }
+
+        public function testLabelGeometryUsesButtonDefaultsAndReadsTheEngineState(): void
+        {
+            $button = $this->makeButton();
+            self::assertSame(ButtonLabelAlignment::Center, $button->labelAlignment);
+            self::assertSame(0.0, $button->labelPaddingLeft);
+            self::assertSame(0.0, $button->labelPaddingRight);
+
+            $button = $this->makeButton(['labelAlignment' => 'right', 'labelPaddingLeft' => 18.0, 'labelPaddingRight' => 7.5]);
+            self::assertSame(ButtonLabelAlignment::Right, $button->labelAlignment);
+            self::assertSame(18.0, $button->labelPaddingLeft);
+            self::assertSame(7.5, $button->labelPaddingRight);
+        }
+
+        public function testLabelEditsOnlySendTheirOwnFields(): void
+        {
+            $button = $this->makeButton();
+            $button->labelAlignment = ButtonLabelAlignment::Left;
+            $button->labelPaddingLeft = 20.0;
+            $button->labelPaddingRight = 5.0;
+
+            self::assertSame(
+                [['label_alignment', 9, 'left'], ['label_padding_left', 9, 20.0], ['label_padding_right', 9, 5.0]],
+                $GLOBALS['lenga_ui_test_state']['calls'],
+            );
+        }
+
+        public function testNavigationWrapInheritsTheCanvasByDefault(): void
+        {
+            self::assertSame(ButtonNavigationWrap::Inherit, $this->makeButton()->navigationWrap);
+            self::assertSame(ButtonNavigationWrap::Stop, $this->makeButton(['navigationWrap' => 'Stop'])->navigationWrap);
+            self::assertSame(ButtonNavigationWrap::Inherit, $this->makeButton(['navigationWrap' => 'Loop'])->navigationWrap);
+        }
+
+        public function testSettingNavigationWrapSendsItToTheEngine(): void
+        {
+            $button = $this->makeButton();
+
+            $button->navigationWrap = ButtonNavigationWrap::Wrap;
+
+            self::assertSame([['navigation_wrap', 9, 'Wrap']], $GLOBALS['lenga_ui_test_state']['calls']);
         }
     }
 }

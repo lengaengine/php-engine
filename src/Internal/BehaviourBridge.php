@@ -53,6 +53,18 @@ final class BehaviourBridge
         self::callInternal($behaviour, 'internalApplyProperties', $properties);
     }
 
+    /**
+     * Transfer current saved field values after all target components are attached.
+     *
+     * @param list<array{Behaviour, Behaviour}> $pairs Source and target scripts.
+     * @param array<int, array> $objects Target GameObject data keyed by source instance ID.
+     * @param array<int, array|Behaviour> $components Target components keyed by source instance ID.
+     */
+    public static function copyProperties(array $pairs, array $objects, array $components): void
+    {
+        InstanceProperties::copy($pairs, $objects, $components);
+    }
+
     public static function invokeLifecycle(Behaviour $behaviour, string $methodName): void
     {
         match ($methodName) {

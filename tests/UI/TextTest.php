@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace {
     require_once __DIR__ . '/NativeUiTestDoubles.php';
 
-    lenga_ui_test_declare_setters('text', ['overflow', 'alignment', 'bold', 'italic', 'underline', 'letter_case', 'letter_spacing']);
+    lenga_ui_test_declare_setters('text', ['overflow', 'alignment', 'bold', 'italic', 'underline', 'letter_case', 'letter_spacing', 'fixed_glyph_advance', 'style_path', 'minimum_screen_size', 'vertical_alignment']);
+
+    function lenga_internal_ui_text_revert_to_style(int $elementId): bool
+    {
+        return lenga_ui_test_record('revert_to_style', $elementId);
+    }
 
     /**
      * @return array{x: float, y: float}|false
@@ -26,6 +31,7 @@ namespace Lenga\Engine\Tests\UI {
     use Lenga\Engine\Enumerations\TextAlignment;
     use Lenga\Engine\Enumerations\TextLetterCase;
     use Lenga\Engine\Enumerations\TextOverflow;
+    use Lenga\Engine\Enumerations\TextVerticalAlignment;
     use Lenga\Engine\UI\Text;
     use Lenga\Engine\UI\UIElement;
     use PHPUnit\Framework\TestCase;
@@ -195,6 +201,98 @@ namespace Lenga\Engine\Tests\UI {
             $this->makeText()->letterSpacing = 0.04;
 
             self::assertSame([['letter_spacing', 12, 0.04]], $GLOBALS['lenga_ui_test_state']['calls']);
+        }
+
+        public function testFixedGlyphAdvanceIsOptionalAndUsesTheNativeValue(): void
+        {
+            self::assertSame(0.0, $this->makeText()->fixedGlyphAdvance);
+            self::assertSame(0.6, $this->makeText(['fixedGlyphAdvance' => 0.6])->fixedGlyphAdvance);
+        }
+
+        public function testFixedGlyphAdvanceUsesTheEngineWithoutChangingTheFont(): void
+        {
+            $text = $this->makeText();
+            $text->fixedGlyphAdvance = 0.65;
+            $text->fixedGlyphAdvance = 0.0;
+
+            self::assertSame(
+                [['fixed_glyph_advance', 12, 0.65], ['fixed_glyph_advance', 12, 0.0]],
+                $GLOBALS['lenga_ui_test_state']['calls'],
+            );
+        }
+
+        public function testATextWithNoStyleReadsAnEmptyStylePathAndNoMinimumSize(): void
+        {
+            $text = $this->makeText();
+
+            self::assertSame('', $text->stylePath);
+            self::assertSame(0.0, $text->minimumScreenSize);
+        }
+
+        public function testStyleValuesReadTheEngineState(): void
+        {
+            $text = $this->makeText(['stylePath' => 'Assets/UI/Heading.text-style.json', 'minimumScreenSize' => 14.0]);
+
+            self::assertSame('Assets/UI/Heading.text-style.json', $text->stylePath);
+            self::assertSame(14.0, $text->minimumScreenSize);
+        }
+
+        public function testVerticalAlignmentDefaultsToTop(): void
+        {
+            self::assertSame(TextVerticalAlignment::Top, $this->makeText()->verticalAlignment);
+        }
+
+        public function testVerticalAlignmentReadsTheResolvedEngineValue(): void
+        {
+            self::assertSame(
+                TextVerticalAlignment::Middle,
+                $this->makeText(['verticalAlignment' => 'middle'])->verticalAlignment,
+            );
+            self::assertSame(
+                TextVerticalAlignment::Bottom,
+                $this->makeText(['verticalAlignment' => 'bottom'])->verticalAlignment,
+            );
+            self::assertSame(
+                TextVerticalAlignment::Top,
+                $this->makeText(['verticalAlignment' => 'center'])->verticalAlignment,
+            );
+        }
+
+        public function testAssigningVerticalAlignmentUsesTheEngine(): void
+        {
+            $text = $this->makeText();
+            $text->verticalAlignment = TextVerticalAlignment::Middle;
+            $text->verticalAlignment = TextVerticalAlignment::Bottom;
+            $text->revertToStyle();
+
+            self::assertSame(
+                [
+                    ['vertical_alignment', 12, 'middle'],
+                    ['vertical_alignment', 12, 'bottom'],
+                    ['revert_to_style', 12],
+                ],
+                $GLOBALS['lenga_ui_test_state']['calls'],
+            );
+        }
+
+        public function testAssigningAStyleAndRevertingToItUseTheEngine(): void
+        {
+            $text = $this->makeText();
+
+            $text->stylePath = 'Assets/UI/Heading.text-style.json';
+            $text->minimumScreenSize = 12.0;
+            $text->revertToStyle();
+            $text->stylePath = '';
+
+            self::assertSame(
+                [
+                    ['style_path', 12, 'Assets/UI/Heading.text-style.json'],
+                    ['minimum_screen_size', 12, 12.0],
+                    ['revert_to_style', 12],
+                    ['style_path', 12, ''],
+                ],
+                $GLOBALS['lenga_ui_test_state']['calls'],
+            );
         }
     }
 }

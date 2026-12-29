@@ -168,8 +168,9 @@ final class DirectionalLight extends Component
     }
 
     /**
-     * Reads {@see DirectionalLight::$shadowDistance}, which sets the area the
-     * shadow covers. A value set here is not used.
+     * Reads and sets {@see DirectionalLight::$shadowDistance}, which decides
+     * how far shadows reach. A shadow area this wide lies within the distance
+     * it sets.
      *
      * @deprecated Removed in 0.13.0. Use {@see DirectionalLight::$shadowDistance}.
      */
@@ -179,6 +180,7 @@ final class DirectionalLight extends Component
         }
 
         set(float $value) {
+            $this->shadowDistance = $value;
         }
     }
 
@@ -241,10 +243,6 @@ final class DirectionalLight extends Component
      *     shadowDepthBias?: float,
      *     shadowNormalBias?: float,
      *     softShadows?: bool,
-     *     shadowCascadeCount?: int,
-     *     shadowCascadeSplits?: array{x?: float, y?: float, z?: float},
-     *     shadowCascade2Split?: float,
-     *     shadowCascadeBlend?: float,
      *     color?: array{r?: int, g?: int, b?: int, a?: int},
      *     enabled?: bool
      * }
@@ -259,10 +257,6 @@ final class DirectionalLight extends Component
          *     shadowDepthBias?: float,
          *     shadowNormalBias?: float,
          *     softShadows?: bool,
-         *     shadowCascadeCount?: int,
-         *     shadowCascadeSplits?: array{x?: float, y?: float, z?: float},
-         *     shadowCascade2Split?: float,
-         *     shadowCascadeBlend?: float,
          *     color?: array{r?: int, g?: int, b?: int, a?: int},
          *     enabled?: bool
          * } $state

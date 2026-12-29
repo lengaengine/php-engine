@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Lenga\Engine\Tests\Core;
 
 use Lenga\Engine\Core\Input;
+use Lenga\Engine\Enumerations\InputDeviceFamily;
 use Lenga\Engine\Enumerations\KeyCode;
 use Lenga\Engine\Enumerations\TouchPhase;
 use Lenga\Engine\Exceptions\LengaRuntimeUnavailableException;
@@ -40,6 +41,36 @@ final class InputTest extends TestCase
         self::assertSame(12.5, Input::$touches[0]->position->x);
         self::assertSame(24.0, Input::$touches[0]->position->y);
         self::assertSame(TouchPhase::MOVED, Input::$touches[0]->phase);
+    }
+
+    public function testDeviceChangesReportTheCurrentLayoutAndSlotOnlyOnTransitions(): void
+    {
+        $changes = [];
+        $subscription = Input::getDeviceChanged()->add(
+            static function (InputDeviceFamily $family, ?int $slot) use (&$changes): void {
+                self::assertSame($family, Input::getLastUsedDeviceFamily());
+                self::assertSame($slot, Input::getLastUsedGamepad());
+                $changes[] = [$family, $slot];
+            },
+        );
+        try {
+            foreach ([['Xbox', 0], ['Xbox', 0], ['Xbox', 1], ['PlayStation', 1], ['Switch', 1],
+                ['Gamepad', 1], ['Touch', -1], ['KeyboardMouse', -1]] as [$family, $slot]) {
+                Input::syncTouchSnapshotFromNative([], true, false, $family, $slot);
+            }
+        } finally {
+            $subscription->dispose();
+        }
+        Input::syncTouchSnapshotFromNative([], true, false, 'Touch');
+        self::assertSame([
+            [InputDeviceFamily::XBOX, 0],
+            [InputDeviceFamily::XBOX, 1],
+            [InputDeviceFamily::PLAYSTATION, 1],
+            [InputDeviceFamily::SWITCH, 1],
+            [InputDeviceFamily::GAMEPAD, 1],
+            [InputDeviceFamily::TOUCH, null],
+            [InputDeviceFamily::KEYBOARD_MOUSE, null],
+        ], $changes);
     }
 
     public function testMouseButtonApiRequiresNativeRuntime(): void

@@ -6,6 +6,8 @@ namespace Lenga\Engine\UI;
 
 use Lenga\Engine\Core\Color;
 use Lenga\Engine\Core\NativeEngine;
+use Lenga\Engine\Enumerations\ButtonLabelAlignment;
+use Lenga\Engine\Enumerations\ButtonNavigationWrap;
 use Lenga\Engine\Internal\ColorBridge;
 use function max;
 
@@ -48,6 +50,23 @@ final class Button extends UIElement
 
         set(string $value) {
             NativeEngine::call('ui_button_set_text', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * Whether icon tags in the label draw icons, such as the tag
+     * {@see \Lenga\Engine\Core\Input::getBindingIcon()} returns for a control.
+     *
+     * Off, the label is drawn exactly as written, so a name a player typed or
+     * a server sent never turns into an icon. Defaults to `false`.
+     */
+    public bool $richText {
+        get {
+            return (bool) ($this->getState()['richText'] ?? false);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('ui_button_set_rich_text', $this->getId(), $value);
         }
     }
 
@@ -95,6 +114,36 @@ final class Button extends UIElement
         }
     }
 
+    /** Horizontal placement of the label within its padding. Defaults to Center. */
+    public ButtonLabelAlignment $labelAlignment {
+        get {
+            return ButtonLabelAlignment::tryFrom((string) ($this->getState()['labelAlignment'] ?? ''))
+                ?? ButtonLabelAlignment::Center;
+        }
+
+        set(ButtonLabelAlignment $value) {
+            NativeEngine::call('ui_button_set_label_alignment', $this->getId(), $value->value);
+        }
+    }
+
+    /** Space in canvas units between the left edge and the label area. Defaults to 0. */
+    public float $labelPaddingLeft {
+        get => (float) ($this->getState()['labelPaddingLeft'] ?? 0.0);
+
+        set(float $value) {
+            NativeEngine::call('ui_button_set_label_padding_left', $this->getId(), $value);
+        }
+    }
+
+    /** Space in canvas units between the label area and the right edge. Defaults to 0. */
+    public float $labelPaddingRight {
+        get => (float) ($this->getState()['labelPaddingRight'] ?? 0.0);
+
+        set(float $value) {
+            NativeEngine::call('ui_button_set_label_padding_right', $this->getId(), $value);
+        }
+    }
+
     /**
      * Whether the button can receive pointer input.
      *
@@ -123,6 +172,27 @@ final class Button extends UIElement
 
         set(bool $value) {
             NativeEngine::call('ui_button_set_show_focus_ring', $this->getId(), $value);
+        }
+    }
+
+    /**
+     * What keyboard and gamepad navigation does when this button is selected, the player presses a direction
+     * and no element lies that way.
+     *
+     * {@see ButtonNavigationWrap::Inherit} does what the canvas does, as set by {@see Canvas::$navigationWrap}.
+     * {@see ButtonNavigationWrap::Wrap} moves the selection to the far end of the column or row, and
+     * {@see ButtonNavigationWrap::Stop} keeps it on this button. Use it when one button should behave differently
+     * from the rest of its menu, such as a Back button that should not wrap. It applies while the button's
+     * Navigation is Automatic in the Inspector. Defaults to {@see ButtonNavigationWrap::Inherit}.
+     */
+    public ButtonNavigationWrap $navigationWrap {
+        get {
+            return ButtonNavigationWrap::tryFrom((string) ($this->getState()['navigationWrap'] ?? ''))
+                ?? ButtonNavigationWrap::Inherit;
+        }
+
+        set(ButtonNavigationWrap $value) {
+            NativeEngine::call('ui_button_set_navigation_wrap', $this->getId(), $value->value);
         }
     }
 

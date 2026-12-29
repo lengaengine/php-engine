@@ -41,6 +41,7 @@ Thumbs.db
 # PHP specific
 *.php~
 .phpunit.result.cache
+.phpunit.cache/
 /phpunit.xml
 
 # Node modules (if using frontend tools)

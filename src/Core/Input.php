@@ -6,6 +6,8 @@ namespace Lenga\Engine\Core;
 
 use Lenga\Engine\Enumerations\GamepadAxis;
 use Lenga\Engine\Enumerations\GamepadButton;
+use Lenga\Engine\Enumerations\InputDevice;
+use Lenga\Engine\Enumerations\InputDeviceFamily;
 use Lenga\Engine\Enumerations\KeyCode;
 use Lenga\Engine\Enumerations\MouseButton;
 use OutOfBoundsException;
@@ -33,6 +35,10 @@ use function is_string;
  */
 final class Input
 {
+    private static InputDeviceFamily $deviceFamily = InputDeviceFamily::KEYBOARD_MOUSE;
+    private static ?int $gamepad = null;
+    private static ?Signal $deviceChanged = null;
+
     /**
      * The number of touches on the screen this frame.
      *
@@ -103,6 +109,105 @@ final class Input
         }
 
         return (float) $value;
+    }
+
+    /**
+     * Returns the kind of device the player used most recently: the keyboard
+     * and mouse, a controller or a touch screen.
+     *
+     * A key, a mouse button, a controller button, a stick pushed past half way
+     * or a new touch makes its device the last used. Until the player uses
+     * one, it is the keyboard and mouse.
+     */
+    public static function getLastUsedDevice(): InputDevice
+    {
+        return InputDevice::tryFrom((int) NativeEngine::call('input_last_used_device')) ?? InputDevice::KEYBOARD_MOUSE;
+    }
+
+    /** Returns the layout to use for prompts, or GAMEPAD for an unidentified controller. */
+    public static function getLastUsedDeviceFamily(): InputDeviceFamily
+    {
+        return self::$deviceFamily;
+    }
+
+    /** Returns the zero-based controller slot, or null for keyboard, mouse or touch input. */
+    public static function getLastUsedGamepad(): ?int
+    {
+        return self::$gamepad;
+    }
+
+    /**
+     * Subscribe to refresh prompts when the device family or controller slot changes.
+     * Listeners receive (InputDeviceFamily $family, ?int $slot) at most once per frame.
+     * Read the current family when showing a prompt and dispose the subscription when hiding it.
+     */
+    public static function getDeviceChanged(): Signal
+    {
+        return self::$deviceChanged ??= new Signal();
+    }
+
+    /**
+     * Returns the name players see for the control bound to an input axis,
+     * such as `Space`, `Left Shift`, `A` or `RT`, so prompts can name it.
+     *
+     * It names the axis's first binding on the device: the one the player used
+     * last unless you pass another. Controller names follow the active pad's
+     * layout, using button positions when the layout is unknown.
+     *
+     * ```php
+     * $prompt->text = 'PRESS ' . strtoupper(Input::getBindingDisplayName('Fire'));
+     * $back = Input::getBindingDisplayName('Horizontal', direction: -1.0);
+     * ```
+     *
+     * @param string $axis The name of the input axis, as in Project Settings > Input.
+     * @param InputDevice|null $device The device to name the control on, or null for the one the player used last.
+     * @param float $direction Below 0 names a control that pushes the axis negative, such as Left for Horizontal; above 0 a positive one; 0 the whole axis, where a stick that drives it both ways comes before a button that drives one way.
+     * @return string The control's name, or an empty string when the axis has no binding on the device.
+     */
+    public static function getBindingDisplayName(
+        string $axis,
+        ?InputDevice $device = null,
+        float $direction = 0.0,
+    ): string {
+        $device ??= self::getLastUsedDevice();
+        $name = NativeEngine::call('input_binding_display_name', $axis, $device->value, $direction);
+
+        return is_string($name) ? $name : '';
+    }
+
+    /**
+     * Returns an icon of the control bound to an input axis, ready to put in
+     * the text of a Text, Button or Toggle whose Rich Text setting is on: the
+     * key on a keyboard, or the button or stick on a controller, as the player
+     * sees it. With Rich Text off, the text shows the icon's tag as written.
+     *
+     * It shows the control {@see getBindingDisplayName()} names, picked the
+     * same way. Icons cover keyboard keys and recognized Xbox controllers.
+     * Text draws an icon as tall as its tallest letters, standing on
+     * the line with them.
+     * When the control has no icon of its own, such as a key the icons don't
+     * cover, the result is an empty string: show the name instead.
+     *
+     * ```php
+     * $icon = Input::getBindingIcon('Fire');
+     * $prompt->richText = true;
+     * $prompt->text = 'PRESS ' . ($icon !== '' ? $icon : Input::getBindingDisplayName('Fire')) . ' TO FIRE';
+     * ```
+     *
+     * @param string $axis The name of the input axis, as in Project Settings > Input.
+     * @param InputDevice|null $device The device to show the control of, or null for the one the player used last.
+     * @param float $direction Below 0 shows a control that pushes the axis negative, above 0 a positive one, 0 the whole axis, as for {@see getBindingDisplayName()}.
+     * @return string The icon, written as text shows it, or an empty string when the control has no icon.
+     */
+    public static function getBindingIcon(
+        string $axis,
+        ?InputDevice $device = null,
+        float $direction = 0.0,
+    ): string {
+        $device ??= self::getLastUsedDevice();
+        $icon = NativeEngine::call('input_binding_icon', $axis, $device->value, $direction);
+
+        return is_string($icon) ? $icon : '';
     }
 
     /**
@@ -465,6 +570,8 @@ final class Input
         array $touches,
         bool $touchSupported,
         bool $touchPressureSupported,
+        string $family = InputDeviceFamily::KEYBOARD_MOUSE->value,
+        int $gamepad = -1,
     ): void {
         $touchSnapshots = [];
         foreach ($touches as $touch) {
@@ -479,6 +586,14 @@ final class Input
         self::$touchCount = count($touchSnapshots);
         self::$touchSupported = $touchSupported;
         self::$touchPressureSupported = $touchPressureSupported;
+
+        $deviceFamily = InputDeviceFamily::from($family);
+        $slot = $gamepad < 0 ? null : $gamepad;
+        if ($deviceFamily !== self::$deviceFamily || $slot !== self::$gamepad) {
+            self::$deviceFamily = $deviceFamily;
+            self::$gamepad = $slot;
+            self::$deviceChanged?->dispatch($deviceFamily, $slot);
+        }
     }
 
     private static function resolveKeyCode(int|string|KeyCode $key): ?int
