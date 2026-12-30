@@ -171,6 +171,24 @@ final class SpriteRenderer extends Renderer2D
     }
 
     /**
+     * Stretch each animation frame to the sprite's width and height.
+     *
+     * By default, frames scale with their pixel dimensions relative to the
+     * base sprite or the default clip's first usable frame. Set this to true
+     * to keep the same size across frames. Tiled sprites and colliders keep
+     * their own dimensions either way.
+     */
+    public bool $fixedSize {
+        get {
+            return (bool) ($this->getState()['fixedSize'] ?? false);
+        }
+
+        set (bool $value) {
+            NativeEngine::call('sprite_renderer_set_fixed_size', $this->componentId, $value);
+        }
+    }
+
+    /**
      * How the sprite fills its size: stretched (Simple) or repeated every
      * tile size (Tiled).
      */
@@ -255,6 +273,7 @@ final class SpriteRenderer extends Renderer2D
      *     texturePath?: string,
      *     pivot?: array{x?: float, y?: float},
      *     drawMode?: string,
+     *     fixedSize?: bool,
      *     tileSize?: array{x?: float, y?: float},
      * }
      */
@@ -269,6 +288,7 @@ final class SpriteRenderer extends Renderer2D
          *     texturePath?: string,
          *     pivot?: array{x?: float, y?: float},
          *     drawMode?: string,
+         *     fixedSize?: bool,
          *     tileSize?: array{x?: float, y?: float},
          * } $state
          */

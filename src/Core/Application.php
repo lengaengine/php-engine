@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lenga\Engine\Core;
 
+use Lenga\Engine\Enumerations\RuntimePlatform;
 use Lenga\Engine\Exceptions\LengaRuntimeUnavailableException;
 
 /**
@@ -43,6 +44,18 @@ final class Application
         }
 
         return $version;
+    }
+
+    /**
+     * Returns the system the game is running on.
+     *
+     * Use it for choices that differ between platforms, such as hiding a Quit
+     * button in a Web build. In the editor's Play mode it is the system the
+     * editor runs on.
+     */
+    public static function getPlatform(): RuntimePlatform
+    {
+        return RuntimePlatform::from(NativeEngine::call('engine_get_platform'));
     }
 
     /**

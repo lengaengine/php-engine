@@ -14,8 +14,8 @@ use function is_array;
  * The light has no position: every object is lit from the same direction, which
  * comes from the rotation of the light's GameObject. Rotate its
  * {@see Component::$gameObject} transform to change the time of day or the
- * shadow angle. A directional light can also cast shadows, tuned with the
- * shadow properties below.
+ * shadow angle. A directional light can also cast shadows, split into
+ * cascades along the camera's view and tuned with the shadow properties below.
  */
 final class DirectionalLight extends Component
 {
@@ -64,13 +64,14 @@ final class DirectionalLight extends Component
     /**
      * How dark the shadows this light casts are.
      *
-     * 0 gives no visible shadow and higher values give darker shadows. Values
-     * around `0.55` to `0.75` suit most scenes. Defaults to `0.65`.
+     * 0 gives no visible shadow and 1 gives the darkest shadow, as direct
+     * sunlight casts. Lower it to let more light into shadowed areas.
+     * Defaults to `1.0`.
      */
     #[Min(0)]
     public float $shadowStrength {
         get {
-            return (float) ($this->getState()['shadowStrength'] ?? 0.65);
+            return (float) ($this->getState()['shadowStrength'] ?? 1.0);
         }
 
         set(float $value) {
@@ -79,56 +80,107 @@ final class DirectionalLight extends Component
     }
 
     /**
-     * A small depth offset that stops surfaces from shadowing themselves.
-     *
-     * Raise it when you see striped or speckled shadow artifacts on lit
-     * surfaces; lower it when shadows look detached from the objects that cast
-     * them. Values around `0.0015` to `0.0035` suit most scenes. Defaults to `0.0025`.
-     */
-    #[Min(0)]
-    public float $shadowBias {
-        get {
-            return (float) ($this->getState()['shadowBias'] ?? 0.0025);
-        }
-
-        set(float $value) {
-            NativeEngine::call('directional_light_set_shadow_bias', $this->componentId, $value);
-        }
-    }
-
-    /**
-     * The width of the area the shadow covers, in world units. Shown as Shadow
-     * Size in the Inspector.
-     *
-     * Smaller values give sharper shadows over a smaller area. Larger values
-     * cover more of the scene, with the same shadow detail stretched over it.
-     * Values around `14`
-     * to `24` suit most scenes. Defaults to `18.0`.
-     */
-    #[Min(0.001)]
-    public float $shadowProjectionSize {
-        get {
-            return (float) ($this->getState()['shadowProjectionSize'] ?? 18.0);
-        }
-
-        set(float $value) {
-            NativeEngine::call('directional_light_set_shadow_projection_size', $this->componentId, $value);
-        }
-    }
-
-    /**
      * How far from the active camera shadows are drawn, in world units.
      *
-     * Values around `20` to `36` suit most scenes. Defaults to `28.0`.
+     * The shadow is split into cascades along the camera's view up to this
+     * distance, and fades out just before it. Shorter distances give sharper
+     * shadows. Values around `20` to `60` suit most scenes. Defaults to `50.0`.
      */
-    #[Min(0.001)]
+    #[Min(1)]
     public float $shadowDistance {
         get {
-            return (float) ($this->getState()['shadowDistance'] ?? 28.0);
+            return (float) ($this->getState()['shadowDistance'] ?? 50.0);
         }
 
         set(float $value) {
             NativeEngine::call('directional_light_set_shadow_distance', $this->componentId, $value);
+        }
+    }
+
+    /**
+     * How far shadow surfaces are pushed away from the light, in shadow-map
+     * texels. Shown as Depth Bias in the Inspector.
+     *
+     * Raise it when lit surfaces show striped or speckled shadow; lower it
+     * when shadows start too far from the objects that cast them. Defaults
+     * to `1.0`; the engine keeps it between `0` and `10`.
+     */
+    #[Min(0)]
+    public float $shadowDepthBias {
+        get {
+            return (float) ($this->getState()['shadowDepthBias'] ?? 1.0);
+        }
+
+        set(float $value) {
+            NativeEngine::call('directional_light_set_shadow_depth_bias', $this->componentId, $value);
+        }
+    }
+
+    /**
+     * How far shadow surfaces are pushed in along their normals, in
+     * shadow-map texels. Shown as Normal Bias in the Inspector.
+     *
+     * Raise it when surfaces that face away from the light show shadow
+     * stripes; lower it when thin objects lose their shadows. Defaults to
+     * `1.0`; the engine keeps it between `0` and `10`.
+     */
+    #[Min(0)]
+    public float $shadowNormalBias {
+        get {
+            return (float) ($this->getState()['shadowNormalBias'] ?? 1.0);
+        }
+
+        set(float $value) {
+            NativeEngine::call('directional_light_set_shadow_normal_bias', $this->componentId, $value);
+        }
+    }
+
+    /**
+     * Whether shadow edges are softened. Off gives hard edges, which cost less
+     * to draw.
+     *
+     * Defaults to `true`.
+     */
+    public bool $softShadows {
+        get {
+            return (bool) ($this->getState()['softShadows'] ?? true);
+        }
+
+        set(bool $value) {
+            NativeEngine::call('directional_light_set_soft_shadows', $this->componentId, $value);
+        }
+    }
+
+    /**
+     * Reads {@see DirectionalLight::$shadowDepthBias}. A value set here is not
+     * used: the bias is measured in shadow-map texels, so an older depth
+     * offset doesn't carry over.
+     *
+     * @deprecated Removed in 0.13.0. Use {@see DirectionalLight::$shadowDepthBias} and {@see DirectionalLight::$shadowNormalBias}.
+     */
+    public float $shadowBias {
+        get {
+            return $this->shadowDepthBias;
+        }
+
+        set(float $value) {
+        }
+    }
+
+    /**
+     * Reads and sets {@see DirectionalLight::$shadowDistance}, which decides
+     * how far shadows reach. A low light stretches shadows along the ground, so
+     * it can need a longer distance than the width of the area.
+     *
+     * @deprecated Removed in 0.13.0. Use {@see DirectionalLight::$shadowDistance}.
+     */
+    public float $shadowProjectionSize {
+        get {
+            return $this->shadowDistance;
+        }
+
+        set(float $value) {
+            $this->shadowDistance = $value;
         }
     }
 
@@ -187,9 +239,10 @@ final class DirectionalLight extends Component
      *     intensity?: float,
      *     shadowsEnabled?: bool,
      *     shadowStrength?: float,
-     *     shadowBias?: float,
-     *     shadowProjectionSize?: float,
      *     shadowDistance?: float,
+     *     shadowDepthBias?: float,
+     *     shadowNormalBias?: float,
+     *     softShadows?: bool,
      *     color?: array{r?: int, g?: int, b?: int, a?: int},
      *     enabled?: bool
      * }
@@ -200,9 +253,10 @@ final class DirectionalLight extends Component
          *     intensity?: float,
          *     shadowsEnabled?: bool,
          *     shadowStrength?: float,
-         *     shadowBias?: float,
-         *     shadowProjectionSize?: float,
          *     shadowDistance?: float,
+         *     shadowDepthBias?: float,
+         *     shadowNormalBias?: float,
+         *     softShadows?: bool,
          *     color?: array{r?: int, g?: int, b?: int, a?: int},
          *     enabled?: bool
          * } $state

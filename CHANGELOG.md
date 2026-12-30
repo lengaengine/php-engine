@@ -6,6 +6,9 @@ All notable changes to `lenga/engine` will be documented in this file.
 
 ### Added
 
+- Set `SpriteRenderer::$fixedSize` to `true` to keep every animation frame at the sprite's width and height. By default, larger frames now draw larger and smaller frames draw smaller. Tiled sprites and colliders keep their dimensions.
+- `Application::getPlatform()` returns the `RuntimePlatform` the game runs on, and `RenderingSettings::getColorSpace()` the project's colour space there.
+- `DirectionalLight` shadows are drawn in cascades. `$shadowDepthBias` and `$shadowNormalBias` set the shadow bias in shadow-map texels, and `$softShadows` softens shadow edges. The cascades are project settings, set in Project Settings > Player > Shadows. `RenderingSettings::getShadowCascadeCount()` returns a `ShadowCascadeCount` (`One`, `Two` or `Four`, in `Lenga\Engine\Enumerations`); `getShadowCascadeSplits()` (four cascades), `getShadowCascade2Split()` (two cascades) and `getShadowCascadeBlend()` return where the cascades begin and how they blend, and `getShadowResolution()` the size of the shadow map.
 - `Image::$scaleMode` and the `ImageScaleMode` enum choose how an Image fits its sprite into its rectangle. `ImageScaleMode::Stretch`, the default, fills the rectangle with the whole sprite, as every Image did before. `ImageScaleMode::Fit` shows the whole sprite at its own shape, centred, with empty space on two sides. `ImageScaleMode::Cover` fills the rectangle at the sprite's own shape, centred, and cuts off the sprite's edges on two sides; use it for full-screen backgrounds. Scenes saved without a scale mode load as Stretch.
 
 ### Changed
@@ -43,6 +46,11 @@ All notable changes to `lenga/engine` will be documented in this file.
 - `Text::$stylePath` assigns a Text Style asset (`.text-style.json`) that gives many labels one look: font, size, colour, letter spacing, bold, italic, underline, letter case, outline, SDF settings, a minimum screen size and vertical alignment. Assigning a style replaces the values the text set itself. `Text::revertToStyle()` gives every value the text set itself back to its style.
 - `Text::$verticalAlignment` places the block of lines at the top, in the middle or at the bottom of the text's rect, with the new `TextVerticalAlignment` enum. A Text Style can set it, like the other look properties. `TextVerticalAlignment::Top`, the default, is where text has always been drawn.
 - `Text::$minimumScreenSize` keeps small text readable in a small window: the text is drawn and measured at no less than this many screen pixels after the canvas scales it. `0.0`, the default, lets it scale freely.
+
+### Changed
+
+- `DirectionalLight::$shadowBias` and `DirectionalLight::$shadowProjectionSize` are deprecated. Both are removed in 0.13.0. The cascades cover the camera's view up to the Shadow Distance in place of a fixed shadow area, so `$shadowProjectionSize` reads and sets `$shadowDistance`: a script that widens the shadow area makes shadows reach that far from the camera. The bias is measured in shadow-map texels now, so `$shadowBias` reads `$shadowDepthBias` and a value set on it is not used.
+- A new `DirectionalLight` has a `$shadowStrength` of `1.0` and a `$shadowDistance` of `50.0`. Lights in scenes and prefabs saved before keep their strength, and their shadows reach at least as far as before. `$shadowDistance` sets how far from the camera shadows are drawn; a script that sets it lower than the distance it needs loses shadows beyond it.
 
 ## 0.11.0
 
